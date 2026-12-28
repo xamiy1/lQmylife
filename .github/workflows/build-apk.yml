@@ -1,6 +1,8 @@
 name: Build Real APK
 
 on:
+  push:
+    branches: ["main"]
   workflow_dispatch:
     inputs:
       app_name:
@@ -19,6 +21,9 @@ on:
         description: "Version Code"
         required: false
         default: "1"
+
+permissions:
+  contents: write
 
 jobs:
   build:
@@ -39,26 +44,37 @@ jobs:
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
 
-      - name: Generate Android Debug/Release Keystore
+      - name: Generate Android Release Keystore
         run: |
           keytool -genkeypair -v \
             -keystore android-template/app/release.keystore \
             -alias my-release-key \
             -keyalg RSA -keysize 2048 -validity 10000 \
             -storepass android -keypass android \
-            -dname "CN=${{ inputs.app_name }}, O=Developer, C=SA"
+            -dname "CN=${{ inputs.app_name || 'MyApp' }}, O=Developer, C=SA"
 
       - name: Build Signed APK
         working-directory: android-template
         run: |
           gradle assembleRelease \
-            -PappName="${{ inputs.app_name }}" \
-            -PpackageId="${{ inputs.package_id }}" \
-            -PversionName="${{ inputs.version_name }}" \
-            -PversionCode="${{ inputs.version_code }}"
+            -PappName="${{ inputs.app_name || 'MyApp' }}" \
+            -PpackageId="${{ inputs.package_id || 'com.example.myapp' }}" \
+            -PversionName="${{ inputs.version_name || '1.0.0' }}" \
+            -PversionCode="${{ inputs.version_code || '1' }}"
+
+      - name: Prepare APK file
+        run: |
+          cp android-template/app/build/outputs/apk/release/*.apk app-release.apk
 
       - name: Upload Real APK Artifact
         uses: actions/upload-artifact@v4
         with:
           name: app-release-apk
-          path: android-template/app/build/outputs/apk/release/*.apk
+          path: app-release.apk
+
+      - name: Publish Direct Download Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view latest >/dev/null 2>&1 || gh release create latest --title "Latest APK Build" --notes "Direct download of the latest real signed APK."
+          gh release upload latest app-release.apk --clobber
