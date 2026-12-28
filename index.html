@@ -276,6 +276,29 @@
             جميع خطوات العمل تتم داخل الموقع محلياً بالكامل بدون أي موقع خارجي. ابدأ مشروعاً فارغاً، اكتب أكواد تطبيقك وخصّص إعدادات الهاتف، ثم اضغط زر التصدير لتنزيل حزمة التطبيق مباشرة من المتصفح.
           </div>
 
+          <div class="card">
+            <h2 class="card-title">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="5 3 19 12 5 21 5 3"></polygon></svg>
+              <span>بناء Flutter APK ومعاينة الويب من داخل الموقع</span>
+            </h2>
+            <p class="hint" style="margin-bottom:12px;">يُشغّل هذا القسم سير عمل Flutter الرسمي مباشرة من داخل الموقع ليبني ملف <code>app-release.apk</code> حقيقي ونسخة معاينة ويب، ويعرض حالة البناء هنا. يُحفظ الرمز محلياً في متصفحك فقط.</p>
+            <div class="grid-2">
+              <div class="field">
+                <label for="ghToken">رمز الوصول (GitHub Token بصلاحية workflow)</label>
+                <input type="password" id="ghToken" placeholder="ghp_..." style="direction:ltr;text-align:left;">
+              </div>
+              <div class="field">
+                <label for="ghBranch">الفرع</label>
+                <input type="text" id="ghBranch" value="arena/0460ce11-lqmylife" style="direction:ltr;text-align:left;">
+              </div>
+            </div>
+            <div class="field-inline" style="margin-bottom:12px;">
+              <button class="btn primary" id="btnTriggerFlutterBuild" type="button">بدء بناء Flutter APK الآن</button>
+              <button class="btn" id="btnCheckFlutterBuild" type="button">تحديث الحالة</button>
+            </div>
+            <div class="mono-box" id="flutterBuildStatus">جاهز لبدء البناء.</div>
+          </div>
+
           <div class="grid-2">
             <div class="card">
               <h2 class="card-title">
