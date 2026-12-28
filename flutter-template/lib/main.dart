@@ -1,9 +1,4 @@
-import 'dart:convert';
-import 'dart:io';
-
 import 'package:flutter/material.dart';
-import 'package:image_picker/image_picker.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -46,59 +41,12 @@ class _LifeOrganizerAppState extends State<LifeOrganizerApp> {
     _loadData();
   }
 
-  Future<void> _loadData() async {
-    final prefs = await SharedPreferences.getInstance();
-    final raw = prefs.getString(_storageKey);
-    if (raw == null || raw.isEmpty) return;
-    try {
-      final data = jsonDecode(raw) as Map<String, dynamic>;
-      setState(() {
-        _darkMode = data['darkMode'] == true;
-        _accent = Color(data['accent'] as int? ?? 0xFF1F4B99);
-        _wallpaperPath = data['wallpaperPath'] as String?;
-        _wallpaperOpacity = (data['wallpaperOpacity'] as num?)?.toDouble() ?? 0.18;
-        _userName = data['userName'] as String? ?? '';
-        _userEmail = data['userEmail'] as String? ?? '';
-        _userBio = data['userBio'] as String? ?? '';
-        _waterCups = data['waterCups'] as int? ?? 0;
-        _sleepHours = (data['sleepHours'] as num?)?.toDouble() ?? 0;
-        _tasks = List<Map<String, dynamic>>.from(data['tasks'] ?? []);
-        _habits = List<Map<String, dynamic>>.from(data['habits'] ?? []);
-        _goals = List<Map<String, dynamic>>.from(data['goals'] ?? []);
-        _notes = List<Map<String, dynamic>>.from(data['notes'] ?? []);
-        _finance = List<Map<String, dynamic>>.from(data['finance'] ?? []);
-        _alarms = List<Map<String, dynamic>>.from(data['alarms'] ?? []);
-        _notifications = List<Map<String, dynamic>>.from(data['notifications'] ?? []);
-      });
-    } catch (_) {}
-  }
+  Future<void> _loadData() async {}
 
-  Future<void> _saveData() async {
-    final prefs = await SharedPreferences.getInstance();
-    final payload = {
-      'darkMode': _darkMode,
-      'accent': _accent.value,
-      'wallpaperPath': _wallpaperPath,
-      'wallpaperOpacity': _wallpaperOpacity,
-      'userName': _userName,
-      'userEmail': _userEmail,
-      'userBio': _userBio,
-      'waterCups': _waterCups,
-      'sleepHours': _sleepHours,
-      'tasks': _tasks,
-      'habits': _habits,
-      'goals': _goals,
-      'notes': _notes,
-      'finance': _finance,
-      'alarms': _alarms,
-      'notifications': _notifications,
-    };
-    await prefs.setString(_storageKey, jsonEncode(payload));
-  }
+  Future<void> _saveData() async {}
 
   void _update(VoidCallback fn) {
     setState(fn);
-    _saveData();
   }
 
   void _pushNotification(String title, String body) {
@@ -110,8 +58,6 @@ class _LifeOrganizerAppState extends State<LifeOrganizerApp> {
   }
 
   Future<void> _resetAll() async {
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.remove(_storageKey);
     setState(() {
       _darkMode = false;
       _accent = const Color(0xFF1F4B99);
@@ -287,17 +233,31 @@ class _MainShellState extends State<MainShell> {
   }
 
   Future<void> _pickWallpaper() async {
-    try {
-      final picker = ImagePicker();
-      final picked = await picker.pickImage(source: ImageSource.gallery);
-      if (picked != null) {
-        widget.onSetWallpaper(picked.path);
-      }
-    } catch (_) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('تعذر اختيار الصورة من الجهاز.')),
-      );
+    const presets = [
+      {'label': 'أزرق هادئ', 'id': 'blue'},
+      {'label': 'أخضر طبيعي', 'id': 'teal'},
+      {'label': 'رمادي داكن', 'id': 'slate'},
+      {'label': 'بنفسجي ناعم', 'id': 'purple'},
+    ];
+    final chosen = await showDialog<String>(
+      context: context,
+      builder: (ctx) => Directionality(
+        textDirection: TextDirection.rtl,
+        child: SimpleDialog(
+          title: const Text('اختر خلفية التطبيق'),
+          children: presets
+              .map(
+                (p) => SimpleDialogOption(
+                  onPressed: () => Navigator.pop(ctx, p['id']),
+                  child: Text(p['label']!),
+                ),
+              )
+              .toList(),
+        ),
+      ),
+    );
+    if (chosen != null) {
+      widget.onSetWallpaper(chosen);
     }
   }
 
@@ -350,8 +310,13 @@ class _MainShellState extends State<MainShell> {
 
   @override
   Widget build(BuildContext context) {
-    final hasWallpaper =
-        widget.wallpaperPath != null && File(widget.wallpaperPath!).existsSync();
+    final hasWallpaper = widget.wallpaperPath != null;
+    final gradientColors = switch (widget.wallpaperPath) {
+      'teal' => [const Color(0xFF0F766E), const Color(0xFF14B8A6)],
+      'slate' => [const Color(0xFF1E293B), const Color(0xFF475569)],
+      'purple' => [const Color(0xFF5B21B6), const Color(0xFF8B5CF6)],
+      _ => [const Color(0xFF1F4B99), const Color(0xFF3B82F6)],
+    };
 
     return Scaffold(
       appBar: AppBar(
@@ -381,9 +346,14 @@ class _MainShellState extends State<MainShell> {
           if (hasWallpaper)
             Opacity(
               opacity: widget.wallpaperOpacity.clamp(0.05, 0.8),
-              child: Image.file(
-                File(widget.wallpaperPath!),
-                fit: BoxFit.cover,
+              child: Container(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    colors: gradientColors,
+                    begin: Alignment.topRight,
+                    end: Alignment.bottomLeft,
+                  ),
+                ),
               ),
             ),
           _buildContent(),
