@@ -1,0 +1,44 @@
+name: Build Real Flutter APK
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "flutter-template/**"
+      - ".github/workflows/build-flutter-apk.yml"
+
+jobs:
+  build-flutter:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+
+      - name: Create Android project scaffolding
+        run: |
+          flutter create --platforms=android --project-name=daily_life_app flutter_build
+          cp flutter-template/pubspec.yaml flutter_build/pubspec.yaml
+          cp flutter-template/lib/main.dart flutter_build/lib/main.dart
+
+      - name: Build real Flutter release APK
+        working-directory: flutter_build
+        run: |
+          flutter pub get
+          flutter build apk --release
+
+      - name: Upload Flutter APK Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: flutter-release-apk
+          path: flutter_build/build/app/outputs/flutter-apk/app-release.apk
