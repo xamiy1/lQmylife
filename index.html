@@ -344,6 +344,17 @@
     </main>
   </div>
 
+  <div class="modal-overlay" id="buildModal" role="dialog" aria-modal="true" aria-labelledby="buildModalTitle">
+    <div class="modal-box">
+      <h3 class="modal-title" id="buildModalTitle">بناء تطبيق APK</h3>
+      <div class="modal-status" id="buildModalStatus">جاري تجهيز البناء...</div>
+      <div class="modal-actions">
+        <a class="btn primary" id="buildModalDownload" href="https://github.com/xamiy1/lQmylife/releases/latest/download/app-release.apk" target="_blank" rel="noopener" style="display:none;text-decoration:none;">تحميل وتثبيت APK الآن</a>
+        <button class="btn" id="buildModalClose" type="button">إغلاق</button>
+      </div>
+    </div>
+  </div>
+
   <div class="toast" id="toast"></div>
   <script src="app.js"></script>
 </body>

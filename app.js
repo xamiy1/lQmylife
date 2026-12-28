@@ -613,11 +613,38 @@
     });
   }
 
-  async function checkFlutterBuildStatus() {
+  const buildModal = document.getElementById('buildModal');
+  const buildModalStatus = document.getElementById('buildModalStatus');
+  const buildModalDownload = document.getElementById('buildModalDownload');
+  const buildModalClose = document.getElementById('buildModalClose');
+  let pollTimer = null;
+
+  function stopPolling() {
+    if (pollTimer) {
+      clearInterval(pollTimer);
+      pollTimer = null;
+    }
+  }
+
+  function openBuildModal(text, showDownload) {
+    if (!buildModal) return;
+    buildModalStatus.textContent = text;
+    buildModalDownload.style.display = showDownload ? 'inline-flex' : 'none';
+    buildModal.classList.add('show');
+  }
+
+  if (buildModalClose) {
+    buildModalClose.addEventListener('click', () => {
+      stopPolling();
+      buildModal.classList.remove('show');
+    });
+  }
+
+  async function checkFlutterBuildStatus(updateModal) {
     const token = (ghTokenEl.value || '').trim();
-    const branch = (ghBranchEl.value || 'arena/0460ce11-lqmylife').trim();
+    const branch = (ghBranchEl.value || 'main').trim();
     const headers = token ? { Authorization: 'Bearer ' + token } : {};
-    flutterStatusEl.textContent = 'جاري جلب حالة آخر بناء...';
+    if (!updateModal) flutterStatusEl.textContent = 'جاري جلب حالة آخر بناء...';
     try {
       const res = await fetch(
         `https://api.github.com/repos/xamiy1/lQmylife/actions/workflows/build-flutter-apk.yml/runs?branch=${encodeURIComponent(branch)}&per_page=1`,
@@ -628,14 +655,29 @@
       const run = data.workflow_runs && data.workflow_runs[0];
       if (!run) {
         flutterStatusEl.textContent = 'لا توجد عمليات بناء بعد على هذا الفرع.';
+        if (updateModal) openBuildModal('لا توجد عمليات بناء بعد على هذا الفرع.', false);
         return;
       }
-      flutterStatusEl.textContent =
+      const statusText =
         `الحالة: ${run.status}` +
         (run.conclusion ? ` (${run.conclusion})` : '') +
         `\nالرابط: ${run.html_url}`;
+      flutterStatusEl.textContent = statusText;
+
+      if (updateModal) {
+        if (run.status === 'completed' && run.conclusion === 'success') {
+          stopPolling();
+          openBuildModal('اكتمل بناء ملف APK بنجاح. يمكنك الآن التحميل والتثبيت مباشرة.', true);
+        } else if (run.status === 'completed') {
+          stopPolling();
+          openBuildModal('انتهى البناء بحالة: ' + (run.conclusion || 'غير مكتمل'), false);
+        } else {
+          openBuildModal('جاري بناء التطبيق على الخادم... الحالة الحالية: ' + run.status, false);
+        }
+      }
     } catch (e) {
       flutterStatusEl.textContent = 'تعذر جلب الحالة: ' + e.message;
+      if (updateModal) openBuildModal('تعذر جلب الحالة: ' + e.message, false);
     }
   }
 
@@ -643,7 +685,7 @@
   if (btnTrigger) {
     btnTrigger.addEventListener('click', async () => {
       const token = (ghTokenEl.value || '').trim();
-      const branch = (ghBranchEl.value || 'arena/0460ce11-lqmylife').trim();
+      const branch = (ghBranchEl.value || 'main').trim();
       if (!token) {
         toast('أدخل GitHub Token أولاً.');
         return;
@@ -654,6 +696,8 @@
       const org = parts.length ? parts.join('.') : 'com.example';
       const version = (state.system.appVersion || '1.0.0') + '+' + (state.system.versionCode || '1');
 
+      stopPolling();
+      openBuildModal('جاري إرسال طلب بناء Flutter APK...', false);
       flutterStatusEl.textContent = 'جاري إرسال طلب بناء Flutter APK...';
       try {
         const res = await fetch(
@@ -677,19 +721,23 @@
           }
         );
         if (res.status === 204) {
-          flutterStatusEl.textContent = 'تم بدء البناء بنجاح. انتظر ثوانٍ ثم اضغط "تحديث الحالة".';
-          toast('تم إرسال طلب بناء Flutter APK.');
+          openBuildModal('تم بدء البناء بنجاح. يتم تحديث الحالة تلقائياً كل 10 ثوانٍ حتى يجهز زر التحميل.', false);
+          flutterStatusEl.textContent = 'تم بدء البناء بنجاح. يتم التحديث تلقائياً...';
+          pollTimer = setInterval(() => checkFlutterBuildStatus(true), 10000);
+          setTimeout(() => checkFlutterBuildStatus(true), 6000);
         } else {
+          openBuildModal('فشل بدء البناء: HTTP ' + res.status, false);
           flutterStatusEl.textContent = 'فشل بدء البناء: HTTP ' + res.status;
         }
       } catch (e) {
+        openBuildModal('خطأ في الاتصال: ' + e.message, false);
         flutterStatusEl.textContent = 'خطأ في الاتصال: ' + e.message;
       }
     });
   }
 
   const btnCheck = document.getElementById('btnCheckFlutterBuild');
-  if (btnCheck) btnCheck.addEventListener('click', checkFlutterBuildStatus);
+  if (btnCheck) btnCheck.addEventListener('click', () => checkFlutterBuildStatus(true));
 
   // Init
   renderFiles();
