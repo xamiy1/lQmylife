@@ -24,6 +24,9 @@ on:
       - "flutter-template/**"
       - ".github/workflows/build-flutter-apk.yml"
 
+permissions:
+  contents: write
+
 jobs:
   build-flutter:
     runs-on: ubuntu-latest
@@ -90,3 +93,11 @@ jobs:
         with:
           name: flutter-web-preview
           path: flutter_build/build/web
+
+      - name: Publish Direct Installable APK Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp flutter_build/build/app/outputs/flutter-apk/app-release.apk app-release.apk
+          gh release view latest >/dev/null 2>&1 || gh release create latest --title "Latest Installable APK" --notes "Direct download of the latest installable Flutter APK."
+          gh release upload latest app-release.apk --clobber

@@ -289,12 +289,13 @@
               </div>
               <div class="field">
                 <label for="ghBranch">الفرع</label>
-                <input type="text" id="ghBranch" value="arena/0460ce11-lqmylife" style="direction:ltr;text-align:left;">
+                <input type="text" id="ghBranch" value="main" style="direction:ltr;text-align:left;">
               </div>
             </div>
-            <div class="field-inline" style="margin-bottom:12px;">
+            <div class="field-inline" style="margin-bottom:12px;flex-wrap:wrap;">
               <button class="btn primary" id="btnTriggerFlutterBuild" type="button">بدء بناء Flutter APK الآن</button>
               <button class="btn" id="btnCheckFlutterBuild" type="button">تحديث الحالة</button>
+              <a class="btn primary" id="btnDirectInstallableApk" href="https://github.com/xamiy1/lQmylife/releases/latest/download/app-release.apk" target="_blank" rel="noopener" style="text-decoration:none;">تحميل APK قابل للتثبيت مباشرة</a>
             </div>
             <div class="mono-box" id="flutterBuildStatus">جاهز لبدء البناء.</div>
           </div>
@@ -331,7 +332,7 @@
               </h2>
               <p class="hint" style="margin-bottom:14px;">يشمل التصدير جميع ملفات المحرر، وإعدادات النظام والمكالمات، والأيقونة، وملفات AndroidManifest وGradle، وشهادة التوقيع.</p>
               <div style="display:flex;flex-direction:column;gap:10px;">
-                <button class="btn primary" id="btnExportLocalApk" type="button">تصدير ملف APK مباشرة من المتصفح</button>
+                <button class="btn primary" id="btnExportLocalApk" type="button">تصدير حزمة ملفات المشروع (.apk أرشيف غير موقّع)</button>
                 <button class="btn" id="btnExportApkBundle" type="button">تصدير حزمة المشروع (JSON)</button>
                 <button class="btn" id="btnExportManifest" type="button">تصدير AndroidManifest.xml</button>
                 <button class="btn" id="btnExportGradle" type="button">تصدير build.gradle</button>
