@@ -2,6 +2,23 @@ name: Build Real Flutter APK
 
 on:
   workflow_dispatch:
+    inputs:
+      app_name:
+        description: "اسم التطبيق الظاهر تحت الأيقونة"
+        required: false
+        default: "تنظيم الحياة اليومية"
+      org:
+        description: "بادئة اسم الحزمة (مثال: com.example)"
+        required: false
+        default: "com.example"
+      project_name:
+        description: "اسم المشروع بالإنجليزية (بدون مسافات)"
+        required: false
+        default: "daily_life_app"
+      version:
+        description: "رقم الإصدار (مثال: 1.0.0+1)"
+        required: false
+        default: "1.0.0+1"
   push:
     paths:
       - "flutter-template/**"
@@ -25,11 +42,31 @@ jobs:
         with:
           channel: stable
 
-      - name: Create Android project scaffolding
+      - name: Create Android & Web project scaffolding
+        env:
+          APP_NAME: ${{ inputs.app_name || 'تنظيم الحياة اليومية' }}
+          ORG: ${{ inputs.org || 'com.example' }}
+          PROJECT_NAME: ${{ inputs.project_name || 'daily_life_app' }}
+          APP_VERSION: ${{ inputs.version || '1.0.0+1' }}
         run: |
-          flutter create --platforms=android --project-name=daily_life_app flutter_build
+          flutter create --platforms=android,web --org "$ORG" --project-name="$PROJECT_NAME" flutter_build
           cp flutter-template/pubspec.yaml flutter_build/pubspec.yaml
           cp flutter-template/lib/main.dart flutter_build/lib/main.dart
+          sed -i "s/^name: .*/name: $PROJECT_NAME/" flutter_build/pubspec.yaml
+          sed -i "s/^version: .*/version: $APP_VERSION/" flutter_build/pubspec.yaml
+          sed -i "s/android:label=\"[^\"]*\"/android:label=\"$APP_NAME\"/" flutter_build/android/app/src/main/AndroidManifest.xml
+
+      - name: Generate launcher icon if provided
+        working-directory: flutter_build
+        run: |
+          if [ -f ../flutter-template/assets/icon.png ]; then
+            mkdir -p assets
+            cp ../flutter-template/assets/icon.png assets/icon.png
+            flutter pub add --dev flutter_launcher_icons
+            printf '\nflutter_launcher_icons:\n  android: true\n  image_path: "assets/icon.png"\n' >> pubspec.yaml
+            flutter pub get
+            dart run flutter_launcher_icons
+          fi
 
       - name: Build real Flutter release APK
         working-directory: flutter_build
@@ -37,8 +74,19 @@ jobs:
           flutter pub get
           flutter build apk --release
 
+      - name: Build Flutter Web preview
+        working-directory: flutter_build
+        run: |
+          flutter build web --release
+
       - name: Upload Flutter APK Artifact
         uses: actions/upload-artifact@v4
         with:
           name: flutter-release-apk
           path: flutter_build/build/app/outputs/flutter-apk/app-release.apk
+
+      - name: Upload Flutter Web Preview Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: flutter-web-preview
+          path: flutter_build/build/web
