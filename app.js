@@ -498,6 +498,71 @@
     downloadText('build.gradle', buildGradleText(), 'text/plain');
   });
 
+  document.getElementById('btnExportLocalApk').addEventListener('click', () => {
+    const fileBase = (state.system.packageId || state.system.appName || 'my-app').replace(/[^a-zA-Z0-9._-]/g, '_');
+    const entries = [
+      { name: 'AndroidManifest.xml', data: buildManifestXml() },
+      { name: 'build.gradle', data: buildGradleText() },
+      { name: 'app-config.json', data: JSON.stringify(state.system, null, 2) },
+      { name: 'META-INF/CERT.PEM', data: state.cert.pem || '' }
+    ];
+    state.files.forEach(f => {
+      entries.push({ name: 'assets/' + f.name, data: f.content || '' });
+    });
+
+    const encoder = new TextEncoder();
+    const localParts = [];
+    const centralParts = [];
+    let offset = 0;
+
+    function u16(v) { return [v & 0xff, (v >> 8) & 0xff]; }
+    function u32(v) { return [v & 0xff, (v >> 8) & 0xff, (v >> 16) & 0xff, (v >> 24) & 0xff]; }
+
+    entries.forEach(entry => {
+      const nameBytes = encoder.encode(entry.name);
+      const dataBytes = encoder.encode(entry.data);
+      const localHeader = new Uint8Array([
+        0x50, 0x4b, 0x03, 0x04,
+        ...u16(20), ...u16(0), ...u16(0), ...u16(0), ...u16(0),
+        ...u32(0), ...u32(dataBytes.length), ...u32(dataBytes.length),
+        ...u16(nameBytes.length), ...u16(0),
+        ...nameBytes
+      ]);
+      localParts.push(localHeader, dataBytes);
+
+      const centralHeader = new Uint8Array([
+        0x50, 0x4b, 0x01, 0x02,
+        ...u16(20), ...u16(20), ...u16(0), ...u16(0), ...u16(0), ...u16(0),
+        ...u32(0), ...u32(dataBytes.length), ...u32(dataBytes.length),
+        ...u16(nameBytes.length), ...u16(0), ...u16(0),
+        ...u16(0), ...u16(0), ...u32(0), ...u32(offset),
+        ...nameBytes
+      ]);
+      centralParts.push(centralHeader);
+      offset += localHeader.length + dataBytes.length;
+    });
+
+    const centralSize = centralParts.reduce((s, p) => s + p.length, 0);
+    const eocd = new Uint8Array([
+      0x50, 0x4b, 0x05, 0x06,
+      ...u16(0), ...u16(0),
+      ...u16(entries.length), ...u16(entries.length),
+      ...u32(centralSize), ...u32(offset),
+      ...u16(0)
+    ]);
+
+    const blob = new Blob([...localParts, ...centralParts, eocd], { type: 'application/vnd.android.package-archive' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = fileBase + '.apk';
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    toast('تم تصدير ملف ' + fileBase + '.apk محلياً.');
+  });
+
   document.getElementById('btnExportApkBundle').addEventListener('click', () => {
     const bundle = {
       exportedAt: new Date().toISOString(),
@@ -536,6 +601,95 @@
     syncCertUI();
     toast('تم تفريغ جميع البيانات المحلية.');
   });
+
+  // Flutter APK Build Bridge inside the website
+  const ghTokenEl = document.getElementById('ghToken');
+  const ghBranchEl = document.getElementById('ghBranch');
+  const flutterStatusEl = document.getElementById('flutterBuildStatus');
+  if (ghTokenEl) {
+    ghTokenEl.value = localStorage.getItem('local_gh_token') || '';
+    ghTokenEl.addEventListener('input', () => {
+      localStorage.setItem('local_gh_token', ghTokenEl.value.trim());
+    });
+  }
+
+  async function checkFlutterBuildStatus() {
+    const token = (ghTokenEl.value || '').trim();
+    const branch = (ghBranchEl.value || 'arena/0460ce11-lqmylife').trim();
+    const headers = token ? { Authorization: 'Bearer ' + token } : {};
+    flutterStatusEl.textContent = 'جاري جلب حالة آخر بناء...';
+    try {
+      const res = await fetch(
+        `https://api.github.com/repos/xamiy1/lQmylife/actions/workflows/build-flutter-apk.yml/runs?branch=${encodeURIComponent(branch)}&per_page=1`,
+        { headers }
+      );
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      const data = await res.json();
+      const run = data.workflow_runs && data.workflow_runs[0];
+      if (!run) {
+        flutterStatusEl.textContent = 'لا توجد عمليات بناء بعد على هذا الفرع.';
+        return;
+      }
+      flutterStatusEl.textContent =
+        `الحالة: ${run.status}` +
+        (run.conclusion ? ` (${run.conclusion})` : '') +
+        `\nالرابط: ${run.html_url}`;
+    } catch (e) {
+      flutterStatusEl.textContent = 'تعذر جلب الحالة: ' + e.message;
+    }
+  }
+
+  const btnTrigger = document.getElementById('btnTriggerFlutterBuild');
+  if (btnTrigger) {
+    btnTrigger.addEventListener('click', async () => {
+      const token = (ghTokenEl.value || '').trim();
+      const branch = (ghBranchEl.value || 'arena/0460ce11-lqmylife').trim();
+      if (!token) {
+        toast('أدخل GitHub Token أولاً.');
+        return;
+      }
+      const pkg = (state.system.packageId || 'com.example.daily_life_app').trim();
+      const parts = pkg.split('.');
+      const projectName = parts.length > 1 ? parts.pop() : 'daily_life_app';
+      const org = parts.length ? parts.join('.') : 'com.example';
+      const version = (state.system.appVersion || '1.0.0') + '+' + (state.system.versionCode || '1');
+
+      flutterStatusEl.textContent = 'جاري إرسال طلب بناء Flutter APK...';
+      try {
+        const res = await fetch(
+          'https://api.github.com/repos/xamiy1/lQmylife/actions/workflows/build-flutter-apk.yml/dispatches',
+          {
+            method: 'POST',
+            headers: {
+              Authorization: 'Bearer ' + token,
+              Accept: 'application/vnd.github+json',
+              'Content-Type': 'application/json'
+            },
+            body: JSON.stringify({
+              ref: branch,
+              inputs: {
+                app_name: state.system.appName || 'تنظيم الحياة اليومية',
+                org,
+                project_name: projectName.replace(/[^a-zA-Z0-9_]/g, '_') || 'daily_life_app',
+                version
+              }
+            })
+          }
+        );
+        if (res.status === 204) {
+          flutterStatusEl.textContent = 'تم بدء البناء بنجاح. انتظر ثوانٍ ثم اضغط "تحديث الحالة".';
+          toast('تم إرسال طلب بناء Flutter APK.');
+        } else {
+          flutterStatusEl.textContent = 'فشل بدء البناء: HTTP ' + res.status;
+        }
+      } catch (e) {
+        flutterStatusEl.textContent = 'خطأ في الاتصال: ' + e.message;
+      }
+    });
+  }
+
+  const btnCheck = document.getElementById('btnCheckFlutterBuild');
+  if (btnCheck) btnCheck.addEventListener('click', checkFlutterBuildStatus);
 
   // Init
   renderFiles();

@@ -273,7 +273,30 @@
           <p class="page-desc">توليد شهادة توقيع محلية وبصمة SHA-256 داخل المتصفح وتصدير حزمة المشروع الجاهزة للبناء.</p>
 
           <div class="notice">
-            تم تجهيز المستودع بقالب أندرويد حقيقي (<code>android-template/</code>) وسير عمل GitHub Actions (<code>.github/workflows/build-apk.yml</code>) لبناء ملف <strong>APK حقيقي موقّع وقابل للتثبيت</strong> باستخدام Android SDK وGradle مجاناً. لتجميع الـ APK: ضع ملف <code>index.html</code> المصدّر داخل <code>android-template/app/src/main/assets/</code> ثم شغّل <strong>Actions → Build Real APK</strong> على GitHub وحمّل ملف الـ <code>.apk</code> الجاهز.
+            جميع خطوات العمل تتم داخل الموقع محلياً بالكامل بدون أي موقع خارجي. ابدأ مشروعاً فارغاً، اكتب أكواد تطبيقك وخصّص إعدادات الهاتف، ثم اضغط زر التصدير لتنزيل حزمة التطبيق مباشرة من المتصفح.
+          </div>
+
+          <div class="card">
+            <h2 class="card-title">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="5 3 19 12 5 21 5 3"></polygon></svg>
+              <span>بناء Flutter APK ومعاينة الويب من داخل الموقع</span>
+            </h2>
+            <p class="hint" style="margin-bottom:12px;">يُشغّل هذا القسم سير عمل Flutter الرسمي مباشرة من داخل الموقع ليبني ملف <code>app-release.apk</code> حقيقي ونسخة معاينة ويب، ويعرض حالة البناء هنا. يُحفظ الرمز محلياً في متصفحك فقط.</p>
+            <div class="grid-2">
+              <div class="field">
+                <label for="ghToken">رمز الوصول (GitHub Token بصلاحية workflow)</label>
+                <input type="password" id="ghToken" placeholder="ghp_..." style="direction:ltr;text-align:left;">
+              </div>
+              <div class="field">
+                <label for="ghBranch">الفرع</label>
+                <input type="text" id="ghBranch" value="arena/0460ce11-lqmylife" style="direction:ltr;text-align:left;">
+              </div>
+            </div>
+            <div class="field-inline" style="margin-bottom:12px;">
+              <button class="btn primary" id="btnTriggerFlutterBuild" type="button">بدء بناء Flutter APK الآن</button>
+              <button class="btn" id="btnCheckFlutterBuild" type="button">تحديث الحالة</button>
+            </div>
+            <div class="mono-box" id="flutterBuildStatus">جاهز لبدء البناء.</div>
           </div>
 
           <div class="grid-2">
@@ -308,7 +331,8 @@
               </h2>
               <p class="hint" style="margin-bottom:14px;">يشمل التصدير جميع ملفات المحرر، وإعدادات النظام والمكالمات، والأيقونة، وملفات AndroidManifest وGradle، وشهادة التوقيع.</p>
               <div style="display:flex;flex-direction:column;gap:10px;">
-                <button class="btn primary" id="btnExportApkBundle" type="button">تصدير حزمة APK (ملف مشروع JSON)</button>
+                <button class="btn primary" id="btnExportLocalApk" type="button">تصدير ملف APK مباشرة من المتصفح</button>
+                <button class="btn" id="btnExportApkBundle" type="button">تصدير حزمة المشروع (JSON)</button>
                 <button class="btn" id="btnExportManifest" type="button">تصدير AndroidManifest.xml</button>
                 <button class="btn" id="btnExportGradle" type="button">تصدير build.gradle</button>
               </div>
