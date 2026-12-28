@@ -498,6 +498,71 @@
     downloadText('build.gradle', buildGradleText(), 'text/plain');
   });
 
+  document.getElementById('btnExportLocalApk').addEventListener('click', () => {
+    const fileBase = (state.system.packageId || state.system.appName || 'my-app').replace(/[^a-zA-Z0-9._-]/g, '_');
+    const entries = [
+      { name: 'AndroidManifest.xml', data: buildManifestXml() },
+      { name: 'build.gradle', data: buildGradleText() },
+      { name: 'app-config.json', data: JSON.stringify(state.system, null, 2) },
+      { name: 'META-INF/CERT.PEM', data: state.cert.pem || '' }
+    ];
+    state.files.forEach(f => {
+      entries.push({ name: 'assets/' + f.name, data: f.content || '' });
+    });
+
+    const encoder = new TextEncoder();
+    const localParts = [];
+    const centralParts = [];
+    let offset = 0;
+
+    function u16(v) { return [v & 0xff, (v >> 8) & 0xff]; }
+    function u32(v) { return [v & 0xff, (v >> 8) & 0xff, (v >> 16) & 0xff, (v >> 24) & 0xff]; }
+
+    entries.forEach(entry => {
+      const nameBytes = encoder.encode(entry.name);
+      const dataBytes = encoder.encode(entry.data);
+      const localHeader = new Uint8Array([
+        0x50, 0x4b, 0x03, 0x04,
+        ...u16(20), ...u16(0), ...u16(0), ...u16(0), ...u16(0),
+        ...u32(0), ...u32(dataBytes.length), ...u32(dataBytes.length),
+        ...u16(nameBytes.length), ...u16(0),
+        ...nameBytes
+      ]);
+      localParts.push(localHeader, dataBytes);
+
+      const centralHeader = new Uint8Array([
+        0x50, 0x4b, 0x01, 0x02,
+        ...u16(20), ...u16(20), ...u16(0), ...u16(0), ...u16(0), ...u16(0),
+        ...u32(0), ...u32(dataBytes.length), ...u32(dataBytes.length),
+        ...u16(nameBytes.length), ...u16(0), ...u16(0),
+        ...u16(0), ...u16(0), ...u32(0), ...u32(offset),
+        ...nameBytes
+      ]);
+      centralParts.push(centralHeader);
+      offset += localHeader.length + dataBytes.length;
+    });
+
+    const centralSize = centralParts.reduce((s, p) => s + p.length, 0);
+    const eocd = new Uint8Array([
+      0x50, 0x4b, 0x05, 0x06,
+      ...u16(0), ...u16(0),
+      ...u16(entries.length), ...u16(entries.length),
+      ...u32(centralSize), ...u32(offset),
+      ...u16(0)
+    ]);
+
+    const blob = new Blob([...localParts, ...centralParts, eocd], { type: 'application/vnd.android.package-archive' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = fileBase + '.apk';
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    toast('تم تصدير ملف ' + fileBase + '.apk محلياً.');
+  });
+
   document.getElementById('btnExportApkBundle').addEventListener('click', () => {
     const bundle = {
       exportedAt: new Date().toISOString(),

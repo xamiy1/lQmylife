@@ -273,7 +273,7 @@
           <p class="page-desc">توليد شهادة توقيع محلية وبصمة SHA-256 داخل المتصفح وتصدير حزمة المشروع الجاهزة للبناء.</p>
 
           <div class="notice">
-            يمكنك تحميل ملف <strong>APK حقيقي موقّع وقابل للتثبيت</strong> بضغطة زر واحدة مباشرة عبر زر التحميل أدناه (يتم بناؤه ونشره تلقائياً عبر GitHub Actions في كل تحديث على <code>main</code>).
+            جميع خطوات العمل تتم داخل الموقع محلياً بالكامل بدون أي موقع خارجي. ابدأ مشروعاً فارغاً، اكتب أكواد تطبيقك وخصّص إعدادات الهاتف، ثم اضغط زر التصدير لتنزيل حزمة التطبيق مباشرة من المتصفح.
           </div>
 
           <div class="grid-2">
@@ -308,7 +308,7 @@
               </h2>
               <p class="hint" style="margin-bottom:14px;">يشمل التصدير جميع ملفات المحرر، وإعدادات النظام والمكالمات، والأيقونة، وملفات AndroidManifest وGradle، وشهادة التوقيع.</p>
               <div style="display:flex;flex-direction:column;gap:10px;">
-                <a class="btn primary" id="btnDownloadRealApk" href="https://github.com/xamiy1/lQmylife/releases/latest/download/app-release.apk" target="_blank" rel="noopener" style="text-decoration:none;text-align:center;">تحميل APK حقيقي مباشرة (ضغطة واحدة)</a>
+                <button class="btn primary" id="btnExportLocalApk" type="button">تصدير ملف APK مباشرة من المتصفح</button>
                 <button class="btn" id="btnExportApkBundle" type="button">تصدير حزمة المشروع (JSON)</button>
                 <button class="btn" id="btnExportManifest" type="button">تصدير AndroidManifest.xml</button>
                 <button class="btn" id="btnExportGradle" type="button">تصدير build.gradle</button>
