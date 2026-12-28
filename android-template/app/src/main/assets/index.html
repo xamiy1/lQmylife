@@ -2,9 +2,846 @@
 <html lang="ar" dir="rtl">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>App</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>تنظيم الحياة اليومية</title>
+  <style>
+    :root {
+      --bg: #f4f6fa;
+      --surface: #ffffff;
+      --surface-2: #edf0f5;
+      --border: #d8dee9;
+      --text: #0f172a;
+      --muted: #64748b;
+      --accent: #1f4b99;
+      --danger: #b91c1c;
+      --ok: #15803d;
+      --radius: 16px;
+      --font: system-ui, -apple-system, "Segoe UI", Tahoma, sans-serif;
+    }
+    body.dark {
+      --bg: #0f172a;
+      --surface: #1e293b;
+      --surface-2: #334155;
+      --border: #475569;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      height: 100%;
+      font-family: var(--font);
+      background: var(--bg);
+      color: var(--text);
+      overflow: hidden;
+    }
+    button, input, select, textarea { font-family: inherit; color: inherit; }
+    button { cursor: pointer; }
+
+    /* Wallpaper layer */
+    #wallpaperLayer {
+      position: fixed;
+      inset: 0;
+      background-size: cover;
+      background-position: center;
+      pointer-events: none;
+      z-index: 0;
+      opacity: 0.16;
+    }
+
+    /* Splash Screen (5s) */
+    #splash {
+      position: fixed;
+      inset: 0;
+      z-index: 1000;
+      background: linear-gradient(135deg, var(--accent), #0f172a);
+      color: #fff;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 16px;
+      transition: opacity 0.35s ease;
+    }
+    #splash.hidden { opacity: 0; pointer-events: none; }
+    .splash-logo {
+      width: 84px;
+      height: 84px;
+      border-radius: 24px;
+      border: 1px solid rgba(255,255,255,0.35);
+      background: rgba(255,255,255,0.14);
+      display: grid;
+      place-items: center;
+    }
+    .splash-logo svg { width: 42px; height: 42px; }
+    .splash-bar {
+      width: 190px;
+      height: 6px;
+      background: rgba(255,255,255,0.22);
+      border-radius: 999px;
+      overflow: hidden;
+      margin-top: 10px;
+    }
+    .splash-bar > div {
+      height: 100%;
+      width: 0%;
+      background: #fff;
+      transition: width 5s linear;
+    }
+
+    /* App Shell */
+    .shell {
+      position: relative;
+      z-index: 1;
+      display: flex;
+      flex-direction: column;
+      height: 100vh;
+    }
+    header {
+      height: 54px;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 10px;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+    header h1 {
+      margin: 0;
+      font-size: 15px;
+      font-weight: 700;
+      flex: 1;
+      text-align: center;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .icon-btn {
+      width: 38px;
+      height: 38px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      display: grid;
+      place-items: center;
+      position: relative;
+    }
+    .icon-btn svg { width: 18px; height: 18px; }
+    .badge {
+      position: absolute;
+      top: -4px;
+      left: -4px;
+      min-width: 17px;
+      height: 17px;
+      padding: 0 4px;
+      border-radius: 999px;
+      background: var(--danger);
+      color: #fff;
+      font-size: 10px;
+      font-weight: 700;
+      display: none;
+      align-items: center;
+      justify-content: center;
+    }
+    .badge.show { display: flex; }
+
+    /* Unified Top Control Bar */
+    .top-controls {
+      display: flex;
+      gap: 8px;
+      padding: 10px 12px 6px;
+      flex-shrink: 0;
+    }
+    .top-controls input {
+      flex: 1;
+      height: 42px;
+      padding: 0 12px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      font-size: 13.5px;
+      outline: none;
+    }
+    .top-controls .act-btn {
+      width: 42px;
+      height: 42px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      display: grid;
+      place-items: center;
+      flex-shrink: 0;
+    }
+    .top-controls .act-btn.primary {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #fff;
+    }
+    .top-controls svg { width: 18px; height: 18px; }
+
+    main {
+      flex: 1;
+      overflow-y: auto;
+      padding: 8px 12px 16px;
+    }
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 12px 14px;
+      margin-bottom: 10px;
+    }
+    .row { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+    .meta { font-size: 11.5px; color: var(--muted); margin-top: 3px; }
+    .done { text-decoration: line-through; color: var(--muted); }
+    .empty { text-align: center; color: var(--muted); padding: 42px 16px; font-size: 13px; }
+    .btn {
+      padding: 8px 14px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      font-size: 13px;
+      font-weight: 600;
+    }
+    .btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+    .btn.danger { color: var(--danger); border-color: #fecaca; background: transparent; }
+    .progress { height: 8px; background: var(--surface-2); border-radius: 999px; overflow: hidden; margin: 8px 0; }
+    .progress > div { height: 100%; background: var(--accent); }
+    .stats-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; text-align: center; }
+    .stat-val { font-size: 16px; font-weight: 700; }
+
+    /* Bottom Navigation */
+    nav {
+      display: flex;
+      background: var(--surface);
+      border-top: 1px solid var(--border);
+      flex-shrink: 0;
+    }
+    nav button {
+      flex: 1;
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      padding: 8px 4px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 3px;
+      font-size: 11px;
+      font-weight: 600;
+    }
+    nav button svg { width: 18px; height: 18px; }
+    nav button.active { color: var(--accent); }
+
+    /* Drawer */
+    #overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.45);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s;
+      z-index: 50;
+    }
+    #overlay.show { opacity: 1; pointer-events: auto; }
+    #drawer {
+      position: fixed;
+      top: 0;
+      right: 0;
+      bottom: 0;
+      width: 270px;
+      max-width: 82%;
+      background: var(--surface);
+      border-left: 1px solid var(--border);
+      transform: translateX(100%);
+      transition: transform 0.25s ease;
+      z-index: 60;
+      display: flex;
+      flex-direction: column;
+      overflow-y: auto;
+    }
+    #drawer.open { transform: translateX(0); }
+    .drawer-head {
+      background: var(--accent);
+      color: #fff;
+      padding: 20px 16px;
+    }
+    .drawer-head strong { display: block; font-size: 15px; }
+    .drawer-head small { opacity: 0.85; font-size: 12px; }
+    .drawer-item {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 12px 16px;
+      border: none;
+      background: transparent;
+      width: 100%;
+      text-align: right;
+      font-size: 13.5px;
+      font-weight: 600;
+    }
+    .drawer-item:hover, .drawer-item.active { background: var(--surface-2); color: var(--accent); }
+    .drawer-item svg { width: 18px; height: 18px; }
+    .drawer-sep { height: 1px; background: var(--border); margin: 6px 0; }
+
+    /* Modal */
+    .modal-bg {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.55);
+      display: none;
+      align-items: flex-end;
+      justify-content: center;
+      z-index: 80;
+    }
+    .modal-bg.show { display: flex; }
+    .modal-sheet {
+      width: 100%;
+      max-width: 520px;
+      background: var(--surface);
+      border-radius: 20px 20px 0 0;
+      padding: 18px 16px 22px;
+      max-height: 85vh;
+      overflow-y: auto;
+    }
+    .field { margin-bottom: 12px; }
+    .field label { display: block; font-size: 12.5px; font-weight: 600; margin-bottom: 5px; }
+    .field input, .field select, .field textarea {
+      width: 100%;
+      padding: 9px 11px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      font-size: 14px;
+    }
+    .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+    .chip {
+      padding: 6px 12px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      font-size: 12.5px;
+    }
+    .chip.active { background: var(--accent); border-color: var(--accent); color: #fff; }
+    .swatch {
+      width: 32px;
+      height: 32px;
+      border-radius: 50%;
+      border: 2px solid transparent;
+      cursor: pointer;
+    }
+    .swatch.active { border-color: var(--text); }
+  </style>
 </head>
 <body>
+  <div id="wallpaperLayer"></div>
+
+  <div id="splash">
+    <div class="splash-logo">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1"></rect><rect x="14" y="3" width="7" height="7" rx="1"></rect><rect x="14" y="14" width="7" height="7" rx="1"></rect><rect x="3" y="14" width="7" height="7" rx="1"></rect></svg>
+    </div>
+    <div style="font-size:22px;font-weight:700;">تنظيم الحياة اليومية</div>
+    <div style="font-size:13px;opacity:0.8;">مساحتك الهادئة لترتيب يومك</div>
+    <div class="splash-bar"><div id="splashFill"></div></div>
+  </div>
+
+  <div class="shell">
+    <header>
+      <button class="icon-btn" id="btnMenu" aria-label="القائمة">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="3" y1="6" x2="21" y2="6"></line><line x1="3" y1="12" x2="21" y2="12"></line><line x1="3" y1="18" x2="21" y2="18"></line></svg>
+      </button>
+      <h1 id="pageTitle">المهام اليومية</h1>
+      <button class="icon-btn" id="btnNotif" aria-label="الإشعارات">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"></path><path d="M13.73 21a2 2 0 0 1-3.46 0"></path></svg>
+        <span class="badge" id="notifBadge">0</span>
+      </button>
+    </header>
+
+    <div class="top-controls" id="topControls">
+      <input type="search" id="searchInput" placeholder="بحث...">
+      <button class="act-btn primary" id="btnAdd" aria-label="إضافة">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
+      </button>
+      <button class="act-btn" id="btnFilter" aria-label="فلترة">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"></polygon></svg>
+      </button>
+    </div>
+
+    <main id="content"></main>
+
+    <nav id="bottomNav">
+      <button data-sec="tasks" class="active">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 11 12 14 22 4"></polyline><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"></path></svg>
+        <span>المهام</span>
+      </button>
+      <button data-sec="habits">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="23 4 23 10 17 10"></polyline><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"></path></svg>
+        <span>العادات</span>
+      </button>
+      <button data-sec="goals">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"></path><line x1="4" y1="22" x2="4" y2="15"></line></svg>
+        <span>الأهداف</span>
+      </button>
+      <button data-sec="health">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"></path></svg>
+        <span>الصحة</span>
+      </button>
+      <button data-sec="finance">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="5" width="20" height="14" rx="2"></rect><line x1="2" y1="10" x2="22" y2="10"></line></svg>
+        <span>المالية</span>
+      </button>
+    </nav>
+  </div>
+
+  <div id="overlay"></div>
+  <aside id="drawer">
+    <div class="drawer-head">
+      <strong id="drawerName">حسابي المحلي</strong>
+      <small id="drawerEmail">فارغ وجاهز للتخصيص</small>
+    </div>
+    <button class="drawer-item" data-sec="tasks">المهام اليومية</button>
+    <button class="drawer-item" data-sec="habits">العادات اليومية</button>
+    <button class="drawer-item" data-sec="goals">الأهداف</button>
+    <button class="drawer-item" data-sec="health">الصحة والماء والنوم</button>
+    <button class="drawer-item" data-sec="finance">الإدارة المالية</button>
+    <button class="drawer-item" data-sec="notes">الملاحظات</button>
+    <div class="drawer-sep"></div>
+    <button class="drawer-item" data-sec="alarms">المنبهات والتنبيهات</button>
+    <button class="drawer-item" data-sec="notifications">مركز الإشعارات</button>
+    <div class="drawer-sep"></div>
+    <button class="drawer-item" data-sec="account">الحساب الشخصي</button>
+    <button class="drawer-item" data-sec="settings">الإعدادات والخلفية</button>
+  </aside>
+
+  <div class="modal-bg" id="modalBg">
+    <div class="modal-sheet" id="modalSheet"></div>
+  </div>
+
+  <script>
+    (function () {
+      const KEY = 'life_organizer_full_v1';
+      const empty = () => ({
+        tasks: [], habits: [], goals: [], notes: [], finance: [], alarms: [], notifications: [],
+        water: 0, sleep: 0,
+        account: { name: '', email: '', bio: '' },
+        settings: { dark: false, accent: '#1f4b99', tone: 'classic', wallpaper: '', opacity: 0.16 }
+      });
+
+      let state = Object.assign(empty(), JSON.parse(localStorage.getItem(KEY) || '{}'));
+      state.account = Object.assign(empty().account, state.account || {});
+      state.settings = Object.assign(empty().settings, state.settings || {});
+
+      let section = 'tasks';
+      let query = '';
+      let filter = 'الكل';
+
+      const titles = {
+        tasks: 'المهام اليومية', habits: 'العادات اليومية', goals: 'الأهداف',
+        health: 'الصحة والماء والنوم', finance: 'الإدارة المالية', notes: 'الملاحظات',
+        alarms: 'المنبهات والتنبيهات', notifications: 'مركز الإشعارات',
+        account: 'الحساب الشخصي', settings: 'الإعدادات والمظهر'
+      };
+
+      const save = () => localStorage.setItem(KEY, JSON.stringify(state));
+
+      // Splash screen (5 seconds)
+      requestAnimationFrame(() => {
+        const fill = document.getElementById('splashFill');
+        if (fill) fill.style.width = '100%';
+      });
+      setTimeout(() => {
+        const sp = document.getElementById('splash');
+        if (sp) { sp.classList.add('hidden'); setTimeout(() => sp.remove(), 400); }
+      }, 5000);
+
+      function applyTheme() {
+        document.body.classList.toggle('dark', !!state.settings.dark);
+        document.documentElement.style.setProperty('--accent', state.settings.accent || '#1f4b99');
+        const wp = document.getElementById('wallpaperLayer');
+        wp.style.backgroundImage = state.settings.wallpaper ? `url(${state.settings.wallpaper})` : 'none';
+        wp.style.opacity = String(state.settings.opacity || 0.16);
+        document.getElementById('drawerName').textContent = state.account.name || 'حسابي المحلي';
+        document.getElementById('drawerEmail').textContent = state.account.email || 'فارغ وجاهز للتخصيص';
+        const badge = document.getElementById('notifBadge');
+        badge.textContent = String(state.notifications.length);
+        badge.classList.toggle('show', state.notifications.length > 0);
+      }
+
+      function playTone(tone) {
+        try {
+          if (navigator.vibrate) navigator.vibrate(200);
+          const ctx = new (window.AudioContext || window.webkitAudioContext)();
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = tone === 'strong' ? 'square' : 'sine';
+          osc.frequency.value = tone === 'soft' ? 440 : (tone === 'strong' ? 780 : 580);
+          gain.gain.value = 0.08;
+          osc.connect(gain); gain.connect(ctx.destination);
+          osc.start();
+          setTimeout(() => { osc.stop(); ctx.close(); }, tone === 'strong' ? 700 : 350);
+        } catch (e) {}
+      }
+
+      // Live alarm checker
+      setInterval(() => {
+        const now = new Date();
+        const hhmm = String(now.getHours()).padStart(2, '0') + ':' + String(now.getMinutes()).padStart(2, '0');
+        const stamp = now.toISOString().slice(0, 10) + '-' + hhmm;
+        let changed = false;
+        state.alarms.forEach(a => {
+          if (a.enabled && a.time === hhmm && a.last !== stamp) {
+            a.last = stamp;
+            changed = true;
+            playTone(a.tone || state.settings.tone);
+            state.notifications.unshift({ title: 'منبه: ' + a.title, body: 'الساعة ' + hhmm, date: stamp });
+            if (window.Notification && Notification.permission === 'granted') {
+              new Notification('منبه: ' + a.title, { body: 'حان الآن الوقت المحدد ' + hhmm });
+            }
+          }
+        });
+        if (changed) { save(); applyTheme(); if (section === 'notifications') render(); }
+      }, 15000);
+
+      // Drawer
+      const drawer = document.getElementById('drawer');
+      const overlay = document.getElementById('overlay');
+      const closeDrawer = () => { drawer.classList.remove('open'); overlay.classList.remove('show'); };
+      document.getElementById('btnMenu').onclick = () => { drawer.classList.add('open'); overlay.classList.add('show'); };
+      overlay.onclick = closeDrawer;
+      document.getElementById('btnNotif').onclick = () => go('notifications');
+
+      function go(sec) {
+        section = sec;
+        query = '';
+        filter = 'الكل';
+        document.getElementById('searchInput').value = '';
+        closeDrawer();
+        document.querySelectorAll('#bottomNav button').forEach(b => b.classList.toggle('active', b.dataset.sec === sec));
+        document.querySelectorAll('.drawer-item').forEach(b => b.classList.toggle('active', b.dataset.sec === sec));
+        render();
+      }
+      document.querySelectorAll('[data-sec]').forEach(b => b.addEventListener('click', () => go(b.dataset.sec)));
+
+      document.getElementById('searchInput').addEventListener('input', e => {
+        query = e.target.value.trim().toLowerCase();
+        render();
+      });
+
+      const modalBg = document.getElementById('modalBg');
+      const modalSheet = document.getElementById('modalSheet');
+      const closeModal = () => modalBg.classList.remove('show');
+      modalBg.addEventListener('click', e => { if (e.target === modalBg) closeModal(); });
+
+      function openModal(html) {
+        modalSheet.innerHTML = html;
+        modalBg.classList.add('show');
+      }
+
+      document.getElementById('btnFilter').onclick = () => {
+        let opts = ['الكل'];
+        if (section === 'tasks') opts = ['الكل', 'عالية', 'متوسطة', 'منخفضة', 'مكتملة', 'قيد التنفيذ'];
+        if (section === 'habits') opts = ['الكل', 'منجزة', 'غير منجزة'];
+        if (section === 'finance') opts = ['الكل', 'دخل', 'مصروف'];
+        if (section === 'alarms') opts = ['الكل', 'مفعل', 'متوقف'];
+        openModal(`
+          <h3 style="margin:0 0 12px;">تصفية العناصر</h3>
+          <div class="chips">
+            ${opts.map(o => `<button class="chip ${filter === o ? 'active' : ''}" data-f="${o}">${o}</button>`).join('')}
+          </div>
+        `);
+        modalSheet.querySelectorAll('[data-f]').forEach(c => c.onclick = () => {
+          filter = c.dataset.f;
+          closeModal();
+          render();
+        });
+      };
+
+      document.getElementById('btnAdd').onclick = () => {
+        let extra = '';
+        if (section === 'tasks') {
+          extra = `<div class="field"><label>الأولوية</label><select id="mPrio"><option>عالية</option><option selected>متوسطة</option><option>منخفضة</option></select></div>`;
+        } else if (section === 'finance') {
+          extra = `<div class="field"><label>المبلغ</label><input type="number" id="mAmt" step="0.01"></div>
+                   <div class="field"><label>النوع</label><select id="mType"><option>مصروف</option><option>دخل</option></select></div>`;
+        } else if (section === 'alarms') {
+          extra = `<div class="field"><label>الوقت</label><input type="time" id="mTime"></div>
+                   <div class="field"><label>النغمة</label><select id="mTone"><option value="classic">تنبيه كلاسيكي</option><option value="soft">نغمة هادئة</option><option value="strong">رنين قوي</option></select></div>`;
+        }
+        openModal(`
+          <h3 style="margin:0 0 12px;">إضافة في ${titles[section]}</h3>
+          <div class="field"><label>${section === 'notes' ? 'نص الملاحظة' : 'العنوان'}</label><input type="text" id="mTitle"></div>
+          ${extra}
+          <div class="row">
+            <button class="btn" id="mCancel" style="flex:1;">إلغاء</button>
+            <button class="btn primary" id="mSave" style="flex:1;">حفظ</button>
+          </div>
+        `);
+        document.getElementById('mCancel').onclick = closeModal;
+        document.getElementById('mSave').onclick = () => {
+          const title = document.getElementById('mTitle').value.trim();
+          if (!title) return;
+          if (section === 'tasks') state.tasks.unshift({ title, priority: document.getElementById('mPrio').value, done: false });
+          if (section === 'habits') state.habits.unshift({ name: title, done: false, streak: 0 });
+          if (section === 'goals') state.goals.unshift({ title, progress: 0 });
+          if (section === 'notes') state.notes.unshift({ text: title, date: new Date().toISOString().slice(0, 10) });
+          if (section === 'finance') {
+            const amount = parseFloat(document.getElementById('mAmt').value || '0');
+            if (amount > 0) state.finance.unshift({ title, amount, type: document.getElementById('mType').value });
+          }
+          if (section === 'alarms') {
+            const time = document.getElementById('mTime').value || '08:00';
+            const tone = document.getElementById('mTone').value;
+            state.alarms.unshift({ title, time, tone, enabled: true });
+            state.notifications.unshift({ title: 'منبه مجدول', body: `${title} عند الساعة ${time}`, date: time });
+          }
+          save(); applyTheme(); closeModal(); render();
+        };
+      };
+
+      function render() {
+        document.getElementById('pageTitle').textContent = titles[section];
+        const showTop = ['tasks', 'habits', 'goals', 'finance', 'notes', 'alarms'].includes(section);
+        document.getElementById('topControls').style.display = showTop ? 'flex' : 'none';
+        const root = document.getElementById('content');
+
+        if (section === 'tasks') {
+          const items = state.tasks.filter(t => {
+            const mq = !query || t.title.toLowerCase().includes(query);
+            const mf = filter === 'الكل' || (filter === 'مكتملة' && t.done) || (filter === 'قيد التنفيذ' && !t.done) || t.priority === filter;
+            return mq && mf;
+          });
+          root.innerHTML = items.length ? items.map(t => {
+            const idx = state.tasks.indexOf(t);
+            return `<div class="card row">
+              <input type="checkbox" ${t.done ? 'checked' : ''} data-tog="${idx}">
+              <div style="flex:1;"><div class="${t.done ? 'done' : ''}">${t.title}</div><div class="meta">الأولوية: ${t.priority}</div></div>
+              <button class="btn danger" data-del="${idx}">حذف</button>
+            </div>`;
+          }).join('') : '<div class="empty">لا توجد مهام بعد.</div>';
+          root.querySelectorAll('[data-tog]').forEach(el => el.onchange = () => { state.tasks[el.dataset.tog].done = el.checked; save(); render(); });
+          root.querySelectorAll('[data-del]').forEach(el => el.onclick = () => { state.tasks.splice(el.dataset.del, 1); save(); render(); });
+          return;
+        }
+
+        if (section === 'habits') {
+          const items = state.habits.filter(h => {
+            const mq = !query || h.name.toLowerCase().includes(query);
+            const mf = filter === 'الكل' || (filter === 'منجزة' && h.done) || (filter === 'غير منجزة' && !h.done);
+            return mq && mf;
+          });
+          root.innerHTML = items.length ? items.map(h => {
+            const idx = state.habits.indexOf(h);
+            return `<div class="card row">
+              <input type="checkbox" ${h.done ? 'checked' : ''} data-tog="${idx}">
+              <div style="flex:1;"><div>${h.name}</div><div class="meta">الالتزام: ${h.streak} يوم</div></div>
+              <button class="btn danger" data-del="${idx}">حذف</button>
+            </div>`;
+          }).join('') : '<div class="empty">لا توجد عادات بعد.</div>';
+          root.querySelectorAll('[data-tog]').forEach(el => el.onchange = () => {
+            const h = state.habits[el.dataset.tog];
+            h.done = el.checked;
+            h.streak = Math.max(0, h.streak + (h.done ? 1 : -1));
+            save(); render();
+          });
+          root.querySelectorAll('[data-del]').forEach(el => el.onclick = () => { state.habits.splice(el.dataset.del, 1); save(); render(); });
+          return;
+        }
+
+        if (section === 'goals') {
+          const items = state.goals.filter(g => !query || g.title.toLowerCase().includes(query));
+          root.innerHTML = items.length ? items.map(g => {
+            const idx = state.goals.indexOf(g);
+            return `<div class="card">
+              <div class="row"><strong>${g.title}</strong><button class="btn danger" data-del="${idx}">حذف</button></div>
+              <div class="progress"><div style="width:${g.progress}%"></div></div>
+              <div class="row"><span class="meta">التقدم: ${g.progress}%</span>
+                <div class="row"><button class="btn" data-dec="${idx}">-10%</button><button class="btn" data-inc="${idx}">+10%</button></div>
+              </div>
+            </div>`;
+          }).join('') : '<div class="empty">لا توجد أهداف بعد.</div>';
+          root.querySelectorAll('[data-inc]').forEach(el => el.onclick = () => { const g = state.goals[el.dataset.inc]; g.progress = Math.min(100, g.progress + 10); save(); render(); });
+          root.querySelectorAll('[data-dec]').forEach(el => el.onclick = () => { const g = state.goals[el.dataset.dec]; g.progress = Math.max(0, g.progress - 10); save(); render(); });
+          root.querySelectorAll('[data-del]').forEach(el => el.onclick = () => { state.goals.splice(el.dataset.del, 1); save(); render(); });
+          return;
+        }
+
+        if (section === 'health') {
+          const pct = Math.min(100, Math.round((state.water / 8) * 100));
+          root.innerHTML = `
+            <div class="card" style="text-align:center;">
+              <div style="font-weight:700;">شرب الماء اليومي</div>
+              <div style="font-size:26px;font-weight:700;margin:8px 0;">${state.water} / 8 أكواب</div>
+              <div class="progress"><div style="width:${pct}%"></div></div>
+              <div class="row" style="justify-content:center;margin-top:12px;">
+                <button class="btn primary" id="wAdd">إضافة كوب</button>
+                <button class="btn" id="wReset">تصفير</button>
+              </div>
+            </div>
+            <div class="card" style="text-align:center;">
+              <div style="font-weight:700;">ساعات النوم اليوم</div>
+              <div style="font-size:24px;font-weight:700;margin:8px 0;">${state.sleep} ساعة</div>
+              <input type="range" id="sleepRange" min="0" max="12" step="0.5" value="${state.sleep}" style="width:100%;">
+            </div>
+          `;
+          document.getElementById('wAdd').onclick = () => { if (state.water < 8) { state.water++; save(); render(); } };
+          document.getElementById('wReset').onclick = () => { state.water = 0; save(); render(); };
+          document.getElementById('sleepRange').oninput = e => { state.sleep = Number(e.target.value); save(); render(); };
+          return;
+        }
+
+        if (section === 'finance') {
+          let inc = 0, exp = 0;
+          state.finance.forEach(f => { if (f.type === 'دخل') inc += f.amount; else exp += f.amount; });
+          const items = state.finance.filter(f => (!query || f.title.toLowerCase().includes(query)) && (filter === 'الكل' || f.type === filter));
+          root.innerHTML = `
+            <div class="card stats-grid">
+              <div><div class="stat-val" style="color:var(--ok);">${inc.toFixed(2)}</div><div class="meta">الدخل</div></div>
+              <div><div class="stat-val" style="color:var(--danger);">${exp.toFixed(2)}</div><div class="meta">المصروف</div></div>
+              <div><div class="stat-val" style="color:var(--accent);">${(inc - exp).toFixed(2)}</div><div class="meta">الصافي</div></div>
+            </div>
+            ${items.length ? items.map(f => {
+              const idx = state.finance.indexOf(f);
+              return `<div class="card row">
+                <div style="flex:1;"><div>${f.title}</div><div class="meta">${f.type} · ${f.amount.toFixed(2)}</div></div>
+                <button class="btn danger" data-del="${idx}">حذف</button>
+              </div>`;
+            }).join('') : '<div class="empty">لا توجد معاملات مالية بعد.</div>'}
+          `;
+          root.querySelectorAll('[data-del]').forEach(el => el.onclick = () => { state.finance.splice(el.dataset.del, 1); save(); render(); });
+          return;
+        }
+
+        if (section === 'notes') {
+          const items = state.notes.filter(n => !query || n.text.toLowerCase().includes(query));
+          root.innerHTML = items.length ? items.map(n => {
+            const idx = state.notes.indexOf(n);
+            return `<div class="card">
+              <div class="row"><div style="flex:1;">${n.text}</div><button class="btn danger" data-del="${idx}">حذف</button></div>
+              <div class="meta">${n.date}</div>
+            </div>`;
+          }).join('') : '<div class="empty">لا توجد ملاحظات بعد.</div>';
+          root.querySelectorAll('[data-del]').forEach(el => el.onclick = () => { state.notes.splice(el.dataset.del, 1); save(); render(); });
+          return;
+        }
+
+        if (section === 'alarms') {
+          const items = state.alarms.filter(a => {
+            const mq = !query || a.title.toLowerCase().includes(query);
+            const mf = filter === 'الكل' || (filter === 'مفعل' && a.enabled) || (filter === 'متوقف' && !a.enabled);
+            return mq && mf;
+          });
+          root.innerHTML = items.length ? items.map(a => {
+            const idx = state.alarms.indexOf(a);
+            return `<div class="card row">
+              <div style="flex:1;"><div><strong>${a.title}</strong></div><div class="meta">الوقت: ${a.time}</div></div>
+              <input type="checkbox" ${a.enabled ? 'checked' : ''} data-tog="${idx}">
+              <button class="btn danger" data-del="${idx}">حذف</button>
+            </div>`;
+          }).join('') : '<div class="empty">لا توجد منبهات بعد.</div>';
+          root.querySelectorAll('[data-tog]').forEach(el => el.onchange = () => { state.alarms[el.dataset.tog].enabled = el.checked; save(); });
+          root.querySelectorAll('[data-del]').forEach(el => el.onclick = () => { state.alarms.splice(el.dataset.del, 1); save(); render(); });
+          return;
+        }
+
+        if (section === 'notifications') {
+          root.innerHTML = state.notifications.length ? `
+            <div style="margin-bottom:10px;"><button class="btn" id="clearNotif">مسح جميع الإشعارات</button></div>
+            ${state.notifications.map(n => `<div class="card"><strong>${n.title}</strong><div class="meta">${n.body} · ${n.date}</div></div>`).join('')}
+          ` : '<div class="empty">لا توجد إشعارات حالياً.</div>';
+          const cb = document.getElementById('clearNotif');
+          if (cb) cb.onclick = () => { state.notifications = []; save(); applyTheme(); render(); };
+          return;
+        }
+
+        if (section === 'account') {
+          root.innerHTML = `
+            <div class="card">
+              <div class="field"><label>الاسم الكامل</label><input id="accName" value="${state.account.name}"></div>
+              <div class="field"><label>البريد الإلكتروني</label><input id="accEmail" value="${state.account.email}"></div>
+              <div class="field"><label>نبذة</label><textarea id="accBio" rows="3">${state.account.bio}</textarea></div>
+              <button class="btn primary" id="saveAcc" style="width:100%;">حفظ بيانات الحساب</button>
+            </div>
+          `;
+          document.getElementById('saveAcc').onclick = () => {
+            state.account = {
+              name: document.getElementById('accName').value.trim(),
+              email: document.getElementById('accEmail').value.trim(),
+              bio: document.getElementById('accBio').value.trim()
+            };
+            save(); applyTheme();
+          };
+          return;
+        }
+
+        if (section === 'settings') {
+          const colors = ['#1f4b99', '#0f766e', '#6d28d9', '#b45309', '#be123c'];
+          root.innerHTML = `
+            <div class="card row">
+              <strong>الوضع الليلي</strong>
+              <input type="checkbox" id="setDark" ${state.settings.dark ? 'checked' : ''}>
+            </div>
+            <div class="card">
+              <div class="field"><label>نغمة التنبيه الافتراضية</label>
+                <select id="setTone">
+                  <option value="classic" ${state.settings.tone === 'classic' ? 'selected' : ''}>تنبيه كلاسيكي</option>
+                  <option value="soft" ${state.settings.tone === 'soft' ? 'selected' : ''}>نغمة هادئة</option>
+                  <option value="strong" ${state.settings.tone === 'strong' ? 'selected' : ''}>رنين قوي</option>
+                </select>
+              </div>
+              <div class="row">
+                <button class="btn" id="testTone">تجربة النغمة</button>
+                <button class="btn" id="askNotif">تفعيل إشعارات الجهاز</button>
+              </div>
+            </div>
+            <div class="card">
+              <div style="font-weight:700;margin-bottom:8px;">لون التطبيق الرئيسي</div>
+              <div class="row" style="justify-content:flex-start;">
+                ${colors.map(c => `<div class="swatch ${state.settings.accent === c ? 'active' : ''}" data-c="${c}" style="background:${c};"></div>`).join('')}
+              </div>
+            </div>
+            <div class="card">
+              <div style="font-weight:700;margin-bottom:8px;">صورة خلفية من الجهاز</div>
+              <input type="file" id="wpFile" accept="image/*">
+              <div class="field" style="margin-top:10px;">
+                <label>شفافية الخلفية</label>
+                <input type="range" id="wpOp" min="0.05" max="0.7" step="0.05" value="${state.settings.opacity}">
+              </div>
+              ${state.settings.wallpaper ? '<button class="btn danger" id="wpClear">إزالة الخلفية</button>' : ''}
+            </div>
+            <button class="btn danger" id="resetAll" style="width:100%;">مسح جميع البيانات المحلية</button>
+          `;
+          document.getElementById('setDark').onchange = e => { state.settings.dark = e.target.checked; save(); applyTheme(); };
+          document.getElementById('setTone').onchange = e => { state.settings.tone = e.target.value; save(); };
+          document.getElementById('testTone').onclick = () => playTone(state.settings.tone);
+          document.getElementById('askNotif').onclick = () => { if (window.Notification) Notification.requestPermission(); };
+          root.querySelectorAll('[data-c]').forEach(el => el.onclick = () => { state.settings.accent = el.dataset.c; save(); applyTheme(); render(); });
+          document.getElementById('wpFile').onchange = e => {
+            const f = e.target.files[0];
+            if (!f) return;
+            const r = new FileReader();
+            r.onload = () => { state.settings.wallpaper = r.result; save(); applyTheme(); render(); };
+            r.readAsDataURL(f);
+          };
+          document.getElementById('wpOp').oninput = e => { state.settings.opacity = Number(e.target.value); save(); applyTheme(); };
+          const wpc = document.getElementById('wpClear');
+          if (wpc) wpc.onclick = () => { state.settings.wallpaper = ''; save(); applyTheme(); render(); };
+          document.getElementById('resetAll').onclick = () => {
+            if (confirm('هل تريد مسح جميع البيانات؟')) {
+              localStorage.removeItem(KEY);
+              state = empty();
+              applyTheme();
+              render();
+            }
+          };
+        }
+      }
+
+      applyTheme();
+      render();
+    })();
+  </script>
 </body>
 </html>
