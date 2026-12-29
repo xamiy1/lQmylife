@@ -49,7 +49,7 @@ function ensureKeystore(appName) {
       '-alias', 'my-release-key',
       '-keyalg', 'RSA', '-keysize', '2048', '-validity', '10000',
       '-storepass', 'android', '-keypass', 'android',
-      '-dname', `CN=${safeName(appName, 'MyApp')}, O=LocalDev, C=SA`
+      '-dname', `CN=${safeName(appName, 'xamyday')}, O=LocalDev, C=SA`
     ], (err, stdout, stderr) => {
       if (err) return reject(new Error(stderr || err.message));
       resolve();
@@ -84,8 +84,8 @@ function runGradleBuild(opts) {
   return new Promise((resolve, reject) => {
     execFile('gradle', [
       'assembleRelease',
-      `-PappName=${safeName(opts.appName, 'MyApp')}`,
-      `-PpackageId=${safeName(opts.packageId, 'com.example.myapp')}`,
+      `-PappName=${safeName(opts.appName, 'xamyday')}`,
+      `-PpackageId=${safeName(opts.packageId, 'com.xamyday.app')}`,
       `-PversionName=${safeName(opts.versionName, '1.0.0')}`,
       `-PversionCode=${String(parseInt(opts.versionCode, 10) || 1)}`
     ], { cwd: TEMPLATE_DIR, maxBuffer: 1024 * 1024 * 10 }, (err, stdout, stderr) => {

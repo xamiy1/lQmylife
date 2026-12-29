@@ -2,13 +2,13 @@ plugins {
     id 'com.android.application'
 }
 
-def customAppName = project.hasProperty('appName') ? project.property('appName') : 'MyApp'
-def customPkg = project.hasProperty('packageId') ? project.property('packageId') : 'com.example.myapp'
+def customAppName = project.hasProperty('appName') ? project.property('appName') : 'xamyday'
+def customPkg = project.hasProperty('packageId') ? project.property('packageId') : 'com.xamyday.app'
 def customVerName = project.hasProperty('versionName') ? project.property('versionName') : '1.0.0'
 def customVerCode = project.hasProperty('versionCode') ? project.property('versionCode').toInteger() : 1
 
 android {
-    namespace 'com.example.myapp'
+    namespace 'com.xamyday.app'
     compileSdk 34
 
     defaultConfig {
