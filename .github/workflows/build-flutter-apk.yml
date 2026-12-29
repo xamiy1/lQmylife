@@ -71,12 +71,23 @@ jobs:
             dart run flutter_launcher_icons
           fi
 
-      - name: Build real Flutter release APK
+      - name: Install stable signing key
+        run: |
+          # Same key on every build so updates install over the previous version.
+          mkdir -p "$HOME/.android"
+          cp flutter-template/signing/debug.keystore "$HOME/.android/debug.keystore"
+
+      - name: Build real Flutter release APK (universal, all phone CPUs)
         working-directory: flutter_build
         run: |
           flutter pub get
-          flutter build apk --release --target-platform android-arm64
+          flutter build apk --release
           ls -lh build/app/outputs/flutter-apk/
+
+      - name: Verify APK signature
+        run: |
+          APKSIGNER=$(find "$ANDROID_HOME/build-tools" -name apksigner | sort | tail -n 1)
+          "$APKSIGNER" verify --verbose --print-certs flutter_build/build/app/outputs/flutter-apk/app-release.apk
 
       - name: Build Flutter Web preview
         working-directory: flutter_build
