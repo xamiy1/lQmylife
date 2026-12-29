@@ -75,7 +75,8 @@ jobs:
         working-directory: flutter_build
         run: |
           flutter pub get
-          flutter build apk --release
+          flutter build apk --release --target-platform android-arm64
+          ls -lh build/app/outputs/flutter-apk/
 
       - name: Build Flutter Web preview
         working-directory: flutter_build
