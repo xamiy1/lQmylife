@@ -246,7 +246,7 @@ class _HomePageState extends State<HomePage> {
   void _selectSection(int idx, {bool closeDrawer = false}) {
     setState(() => _section = idx);
     _query = '';
-    if (closeDrawer && mounted) Navigator.of(context).pop();
+    if (closeDrawer && mounted) _scaffoldKey.currentState?.closeDrawer();
   }
 
   Future<void> _addAlarm() async {
@@ -1195,12 +1195,6 @@ class _HomePageState extends State<HomePage> {
         colorSchemeSeed: _accent,
         brightness: Brightness.light,
         scaffoldBackgroundColor: const Color(0xFFF4F6FA),
-        cardTheme: CardTheme(
-          elevation: 0,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-          color: Colors.white,
-          margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-        ),
         appBarTheme: const AppBarTheme(centerTitle: true, elevation: 0),
         inputDecorationTheme: InputDecorationTheme(
           filled: true,
@@ -1212,11 +1206,6 @@ class _HomePageState extends State<HomePage> {
         useMaterial3: true,
         colorSchemeSeed: _accent,
         brightness: Brightness.dark,
-        cardTheme: CardTheme(
-          elevation: 0,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-          margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-        ),
         appBarTheme: const AppBarTheme(centerTitle: true, elevation: 0),
       ),
       home: Directionality(
@@ -1316,7 +1305,7 @@ class _HomePageState extends State<HomePage> {
       onTap: () {
         setState(() => _section = idx);
         _query = '';
-        _scaffoldKey.currentState?.closeEndDrawer();
+        _scaffoldKey.currentState?.closeDrawer();
       },
     );
   }
