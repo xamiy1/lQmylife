@@ -46,6 +46,7 @@ class _SplashGateState extends State<SplashGate> with SingleTickerProviderStateM
   @override
   void initState() {
     super.initState();
+    SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
     _controller = AnimationController(vsync: this, duration: const Duration(seconds: 5))
       ..forward();
     _scale = CurvedAnimation(parent: _controller, curve: Curves.easeOutBack);
@@ -134,6 +135,7 @@ class HomePage extends StatefulWidget {
 }
 
 class _HomePageState extends State<HomePage> {
+  final GlobalKey<ScaffoldState> _scaffoldKey = GlobalKey<ScaffoldState>();
   bool _darkMode = false;
   Color _accent = const Color(0xFF1F4B99);
   int _wallpaperIndex = 0;
@@ -187,6 +189,11 @@ class _HomePageState extends State<HomePage> {
   @override
   void initState() {
     super.initState();
+    SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
+    SystemChrome.setSystemUIOverlayStyle(const SystemUiOverlayStyle(
+      statusBarColor: Colors.transparent,
+      systemNavigationBarColor: Colors.transparent,
+    ));
     Timer.periodic(const Duration(seconds: 15), (_) => _checkAlarms());
   }
 
@@ -1183,12 +1190,39 @@ class _HomePageState extends State<HomePage> {
     return MaterialApp(
       debugShowCheckedModeBanner: false,
       themeMode: _darkMode ? ThemeMode.dark : ThemeMode.light,
-      theme: ThemeData(useMaterial3: true, colorSchemeSeed: _accent, brightness: Brightness.light),
-      darkTheme:
-          ThemeData(useMaterial3: true, colorSchemeSeed: _accent, brightness: Brightness.dark),
+      theme: ThemeData(
+        useMaterial3: true,
+        colorSchemeSeed: _accent,
+        brightness: Brightness.light,
+        scaffoldBackgroundColor: const Color(0xFFF4F6FA),
+        cardTheme: CardTheme(
+          elevation: 0,
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+          color: Colors.white,
+          margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+        ),
+        appBarTheme: const AppBarTheme(centerTitle: true, elevation: 0),
+        inputDecorationTheme: InputDecorationTheme(
+          filled: true,
+          fillColor: Colors.white,
+          border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+        ),
+      ),
+      darkTheme: ThemeData(
+        useMaterial3: true,
+        colorSchemeSeed: _accent,
+        brightness: Brightness.dark,
+        cardTheme: CardTheme(
+          elevation: 0,
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+          margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+        ),
+        appBarTheme: const AppBarTheme(centerTitle: true, elevation: 0),
+      ),
       home: Directionality(
         textDirection: TextDirection.rtl,
         child: Scaffold(
+          key: _scaffoldKey,
           appBar: AppBar(
             title: Text(_titles[_section]),
             centerTitle: true,
@@ -1279,7 +1313,11 @@ class _HomePageState extends State<HomePage> {
       leading: Icon(icon),
       title: Text(label),
       selected: _section == idx,
-      onTap: () => _selectSection(idx, closeDrawer: true),
+      onTap: () {
+        setState(() => _section = idx);
+        _query = '';
+        _scaffoldKey.currentState?.closeEndDrawer();
+      },
     );
   }
 }
