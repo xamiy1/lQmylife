@@ -1,29 +1,142 @@
-import 'dart:convert';
-import 'dart:io';
-
+import 'dart:async';
 import 'package:flutter/material.dart';
-import 'package:image_picker/image_picker.dart';
-import 'package:shared_preferences/shared_preferences.dart';
+import 'package:flutter/services.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
   runApp(const LifeOrganizerApp());
 }
 
-class LifeOrganizerApp extends StatefulWidget {
+class LifeOrganizerApp extends StatelessWidget {
   const LifeOrganizerApp({super.key});
 
   @override
-  State<LifeOrganizerApp> createState() => _LifeOrganizerAppState();
+  Widget build(BuildContext context) {
+    return MaterialApp(
+      title: 'تنظيم الحياة اليومية',
+      debugShowCheckedModeBanner: false,
+      theme: ThemeData(
+        useMaterial3: true,
+        colorSchemeSeed: const Color(0xFF1F4B99),
+        brightness: Brightness.light,
+      ),
+      darkTheme: ThemeData(
+        useMaterial3: true,
+        colorSchemeSeed: const Color(0xFF1F4B99),
+        brightness: Brightness.dark,
+      ),
+      home: const SplashGate(),
+    );
+  }
 }
 
-class _LifeOrganizerAppState extends State<LifeOrganizerApp> {
-  static const String _storageKey = 'mylife_flutter_pro_v1';
+/// Animated 5-second splash screen.
+class SplashGate extends StatefulWidget {
+  const SplashGate({super.key});
 
+  @override
+  State<SplashGate> createState() => _SplashGateState();
+}
+
+class _SplashGateState extends State<SplashGate> with SingleTickerProviderStateMixin {
+  late final AnimationController _controller;
+  late final Animation<double> _scale;
+  late final Animation<double> _bar;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = AnimationController(vsync: this, duration: const Duration(seconds: 5))
+      ..forward();
+    _scale = CurvedAnimation(parent: _controller, curve: Curves.easeOutBack);
+    _bar = Tween<double>(begin: 0, end: 1).animate(
+      CurvedAnimation(parent: _controller, curve: const Interval(0, 1, curve: Curves.linear)),
+    );
+    Timer(const Duration(seconds: 5), () {
+      if (mounted) {
+        Navigator.of(context).pushReplacement(
+          MaterialPageRoute(builder: (_) => const HomePage()),
+        );
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      body: Container(
+        decoration: BoxDecoration(
+          gradient: LinearGradient(
+            colors: [Colors.blue.shade800, Colors.indigo.shade900],
+            begin: Alignment.topRight,
+            end: Alignment.bottomLeft,
+          ),
+        ),
+        child: Center(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              ScaleTransition(
+                scale: _scale,
+                child: Container(
+                  width: 96,
+                  height: 96,
+                  decoration: BoxDecoration(
+                    color: Colors.white.withOpacity(0.14),
+                    borderRadius: BorderRadius.circular(26),
+                    border: Border.all(color: Colors.white.withOpacity(0.4), width: 1),
+                  ),
+                  child: const Icon(Icons.check_circle_outline,
+                      size: 48, color: Colors.white),
+                ),
+              ),
+              const SizedBox(height: 18),
+              const Text('تنظيم الحياة اليومية',
+                  style: TextStyle(color: Colors.white, fontSize: 22, fontWeight: FontWeight.bold)),
+              const SizedBox(height: 6),
+              const Text('مساحتك الهادئة لترتيب يومك',
+                  style: TextStyle(color: Colors.white70, fontSize: 13)),
+              const SizedBox(height: 22),
+              SizedBox(
+                width: 190,
+                height: 6,
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(999),
+                  child: AnimatedBuilder(
+                    animation: _bar,
+                    builder: (ctx, _) => LinearProgressIndicator(
+                      value: _bar.value,
+                      backgroundColor: Colors.white24,
+                      valueColor: const AlwaysStoppedAnimation<Color>(Colors.white),
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class HomePage extends StatefulWidget {
+  const HomePage({super.key});
+
+  @override
+  State<HomePage> createState() => _HomePageState();
+}
+
+class _HomePageState extends State<HomePage> {
   bool _darkMode = false;
   Color _accent = const Color(0xFF1F4B99);
-  String? _wallpaperPath;
-  double _wallpaperOpacity = 0.18;
+  int _wallpaperIndex = 0;
 
   String _userName = '';
   String _userEmail = '';
@@ -40,233 +153,14 @@ class _LifeOrganizerAppState extends State<LifeOrganizerApp> {
   int _waterCups = 0;
   double _sleepHours = 0;
 
-  @override
-  void initState() {
-    super.initState();
-    _loadData();
-  }
-
-  Future<void> _loadData() async {
-    final prefs = await SharedPreferences.getInstance();
-    final raw = prefs.getString(_storageKey);
-    if (raw == null || raw.isEmpty) return;
-    try {
-      final data = jsonDecode(raw) as Map<String, dynamic>;
-      setState(() {
-        _darkMode = data['darkMode'] == true;
-        _accent = Color(data['accent'] as int? ?? 0xFF1F4B99);
-        _wallpaperPath = data['wallpaperPath'] as String?;
-        _wallpaperOpacity = (data['wallpaperOpacity'] as num?)?.toDouble() ?? 0.18;
-        _userName = data['userName'] as String? ?? '';
-        _userEmail = data['userEmail'] as String? ?? '';
-        _userBio = data['userBio'] as String? ?? '';
-        _waterCups = data['waterCups'] as int? ?? 0;
-        _sleepHours = (data['sleepHours'] as num?)?.toDouble() ?? 0;
-        _tasks = List<Map<String, dynamic>>.from(data['tasks'] ?? []);
-        _habits = List<Map<String, dynamic>>.from(data['habits'] ?? []);
-        _goals = List<Map<String, dynamic>>.from(data['goals'] ?? []);
-        _notes = List<Map<String, dynamic>>.from(data['notes'] ?? []);
-        _finance = List<Map<String, dynamic>>.from(data['finance'] ?? []);
-        _alarms = List<Map<String, dynamic>>.from(data['alarms'] ?? []);
-        _notifications = List<Map<String, dynamic>>.from(data['notifications'] ?? []);
-      });
-    } catch (_) {}
-  }
-
-  Future<void> _saveData() async {
-    final prefs = await SharedPreferences.getInstance();
-    final payload = {
-      'darkMode': _darkMode,
-      'accent': _accent.value,
-      'wallpaperPath': _wallpaperPath,
-      'wallpaperOpacity': _wallpaperOpacity,
-      'userName': _userName,
-      'userEmail': _userEmail,
-      'userBio': _userBio,
-      'waterCups': _waterCups,
-      'sleepHours': _sleepHours,
-      'tasks': _tasks,
-      'habits': _habits,
-      'goals': _goals,
-      'notes': _notes,
-      'finance': _finance,
-      'alarms': _alarms,
-      'notifications': _notifications,
-    };
-    await prefs.setString(_storageKey, jsonEncode(payload));
-  }
-
-  void _update(VoidCallback fn) {
-    setState(fn);
-    _saveData();
-  }
-
-  void _pushNotification(String title, String body) {
-    _notifications.insert(0, {
-      'title': title,
-      'body': body,
-      'date': DateTime.now().toIso8601String().substring(0, 16).replaceFirst('T', ' '),
-    });
-  }
-
-  Future<void> _resetAll() async {
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.remove(_storageKey);
-    setState(() {
-      _darkMode = false;
-      _accent = const Color(0xFF1F4B99);
-      _wallpaperPath = null;
-      _wallpaperOpacity = 0.18;
-      _userName = '';
-      _userEmail = '';
-      _userBio = '';
-      _waterCups = 0;
-      _sleepHours = 0;
-      _tasks = [];
-      _habits = [];
-      _goals = [];
-      _notes = [];
-      _finance = [];
-      _alarms = [];
-      _notifications = [];
-    });
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return MaterialApp(
-      title: 'تنظيم الحياة اليومية',
-      debugShowCheckedModeBanner: false,
-      themeMode: _darkMode ? ThemeMode.dark : ThemeMode.light,
-      theme: ThemeData(
-        useMaterial3: true,
-        colorSchemeSeed: _accent,
-        brightness: Brightness.light,
-      ),
-      darkTheme: ThemeData(
-        useMaterial3: true,
-        colorSchemeSeed: _accent,
-        brightness: Brightness.dark,
-      ),
-      home: Directionality(
-        textDirection: TextDirection.rtl,
-        child: MainShell(
-          darkMode: _darkMode,
-          accent: _accent,
-          wallpaperPath: _wallpaperPath,
-          wallpaperOpacity: _wallpaperOpacity,
-          userName: _userName,
-          userEmail: _userEmail,
-          userBio: _userBio,
-          tasks: _tasks,
-          habits: _habits,
-          goals: _goals,
-          notes: _notes,
-          finance: _finance,
-          alarms: _alarms,
-          notifications: _notifications,
-          waterCups: _waterCups,
-          sleepHours: _sleepHours,
-          onUpdate: _update,
-          onPushNotification: _pushNotification,
-          onSetDarkMode: (v) => _update(() => _darkMode = v),
-          onSetAccent: (c) => _update(() => _accent = c),
-          onSetWallpaper: (p) => _update(() => _wallpaperPath = p),
-          onSetWallpaperOpacity: (v) => _update(() => _wallpaperOpacity = v),
-          onSaveAccount: (n, e, b) => _update(() {
-            _userName = n;
-            _userEmail = e;
-            _userBio = b;
-            _pushNotification('تم تحديث الحساب', 'تم حفظ بيانات ملفك الشخصي محلياً.');
-          }),
-          onSetWater: (w) => _update(() => _waterCups = w),
-          onSetSleep: (s) => _update(() => _sleepHours = s),
-          onResetAll: _resetAll,
-        ),
-      ),
-    );
-  }
-}
-
-class MainShell extends StatefulWidget {
-  final bool darkMode;
-  final Color accent;
-  final String? wallpaperPath;
-  final double wallpaperOpacity;
-  final String userName;
-  final String userEmail;
-  final String userBio;
-  final List<Map<String, dynamic>> tasks;
-  final List<Map<String, dynamic>> habits;
-  final List<Map<String, dynamic>> goals;
-  final List<Map<String, dynamic>> notes;
-  final List<Map<String, dynamic>> finance;
-  final List<Map<String, dynamic>> alarms;
-  final List<Map<String, dynamic>> notifications;
-  final int waterCups;
-  final double sleepHours;
-  final void Function(VoidCallback) onUpdate;
-  final void Function(String, String) onPushNotification;
-  final ValueChanged<bool> onSetDarkMode;
-  final ValueChanged<Color> onSetAccent;
-  final ValueChanged<String?> onSetWallpaper;
-  final ValueChanged<double> onSetWallpaperOpacity;
-  final void Function(String, String, String) onSaveAccount;
-  final ValueChanged<int> onSetWater;
-  final ValueChanged<double> onSetSleep;
-  final Future<void> Function() onResetAll;
-
-  const MainShell({
-    super.key,
-    required this.darkMode,
-    required this.accent,
-    required this.wallpaperPath,
-    required this.wallpaperOpacity,
-    required this.userName,
-    required this.userEmail,
-    required this.userBio,
-    required this.tasks,
-    required this.habits,
-    required this.goals,
-    required this.notes,
-    required this.finance,
-    required this.alarms,
-    required this.notifications,
-    required this.waterCups,
-    required this.sleepHours,
-    required this.onUpdate,
-    required this.onPushNotification,
-    required this.onSetDarkMode,
-    required this.onSetAccent,
-    required this.onSetWallpaper,
-    required this.onSetWallpaperOpacity,
-    required this.onSaveAccount,
-    required this.onSetWater,
-    required this.onSetSleep,
-    required this.onResetAll,
-  });
-
-  @override
-  State<MainShell> createState() => _MainShellState();
-}
-
-class _MainShellState extends State<MainShell> {
-  // 0: tasks, 1: habits, 2: goals, 3: health, 4: finance,
-  // 5: notes, 6: alarms, 7: notifications, 8: account, 9: settings
   int _section = 0;
+  String _query = '';
+  String _taskFilter = 'الكل';
+  String _taskPriority = 'متوسطة';
+  String _financeType = 'مصروف';
 
   final TextEditingController _input = TextEditingController();
   final TextEditingController _amountInput = TextEditingController();
-  String _taskPriority = 'متوسطة';
-  String _taskFilter = 'الكل';
-  String _financeType = 'مصروف';
-
-  @override
-  void dispose() {
-    _input.dispose();
-    _amountInput.dispose();
-    super.dispose();
-  }
 
   static const _titles = [
     'المهام اليومية',
@@ -281,200 +175,158 @@ class _MainShellState extends State<MainShell> {
     'الإعدادات والمظهر',
   ];
 
-  void _selectSection(int idx, {bool closeDrawer = false}) {
-    setState(() => _section = idx);
-    if (closeDrawer) Navigator.of(context).pop();
+  static const _gradients = [
+    [Color(0xFF1F4B99), Color(0xFF0F172A)],
+    [Color(0xFF0F766E), Color(0xFF064E3B)],
+    [Color(0xFF6D28D9), Color(0xFF1E1B4B)],
+    [Color(0xFFB45309), Color(0xFF7C2D12)],
+    [Color(0xFFBE123C), Color(0xFF4C0519)],
+    [Color(0xFF0EA5E9), Color(0xFF082F49)],
+  ];
+
+  @override
+  void initState() {
+    super.initState();
+    Timer.periodic(const Duration(seconds: 15), (_) => _checkAlarms());
   }
 
-  Future<void> _pickWallpaper() async {
-    try {
-      final picker = ImagePicker();
-      final picked = await picker.pickImage(source: ImageSource.gallery);
-      if (picked != null) {
-        widget.onSetWallpaper(picked.path);
+  @override
+  void dispose() {
+    _input.dispose();
+    _amountInput.dispose();
+    super.dispose();
+  }
+
+  void _apply() => setState(() {});
+
+  void _pushNotification(String title, String body) {
+    _notifications.insert(0, {
+      'title': title,
+      'body': body,
+      'date': DateTime.now().toIso8601String().substring(0, 16).replaceFirst('T', ' '),
+    });
+  }
+
+  void _checkAlarms() {
+    final now = DateTime.now();
+    final hhmm =
+        '${now.hour.toString().padLeft(2, '0')}:${now.minute.toString().padLeft(2, '0')}';
+    final stamp = '${now.toIso8601String().substring(0, 10)}-$hhmm';
+    bool changed = false;
+    for (final a in _alarms) {
+      if (a['enabled'] == true && a['time'] == hhmm && a['last'] != stamp) {
+        a['last'] = stamp;
+        changed = true;
+        _playTone(a['tone'] ?? 'classic');
+        _pushNotification('منبه: ${a['title']}', 'حان الوقت المحدد $hhmm');
       }
-    } catch (_) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('تعذر اختيار الصورة من الجهاز.')),
-      );
+    }
+    if (changed) _apply();
+  }
+
+  void _playTone(String tone) {
+    if (tone == 'soft') {
+      HapticFeedback.lightImpact();
+      SystemSound.play(SystemSoundType.click);
+    } else if (tone == 'strong') {
+      HapticFeedback.heavyImpact();
+      SystemSound.play(SystemSoundType.alert);
+    } else {
+      SystemSound.play(SystemSoundType.click);
     }
   }
 
-  Future<void> _addAlarm() async {
-    final time = await showTimePicker(
-      context: context,
-      initialTime: TimeOfDay.now(),
-    );
-    if (time == null) return;
-    if (!mounted) return;
+  void _selectSection(int idx, {bool closeDrawer = false}) {
+    setState(() => _section = idx);
+    _query = '';
+    if (closeDrawer && mounted) Navigator.of(context).pop();
+  }
 
-    final labelCtrl = TextEditingController();
+  Future<void> _addAlarm() async {
+    final time = await showTimePicker(context: context, initialTime: TimeOfDay.now());
+    if (time == null) return;
+    final formatted =
+        '${time.hour.toString().padLeft(2, '0')}:${time.minute.toString().padLeft(2, '0')}';
+    if (!mounted) return;
+    String tone = 'classic';
+    final label = TextEditingController();
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => Directionality(
         textDirection: TextDirection.rtl,
         child: AlertDialog(
           title: const Text('إضافة منبه / تنبيه'),
-          content: TextField(
-            controller: labelCtrl,
-            decoration: const InputDecoration(
-              labelText: 'عنوان المنبه',
-              hintText: 'مثال: شرب الماء أو وقت النوم',
-            ),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextField(
+                controller: label,
+                decoration: const InputDecoration(
+                  labelText: 'عنوان المنبه',
+                  hintText: 'مثال: شرب الماء أو وقت النوم',
+                ),
+              ),
+              const SizedBox(height: 12),
+              const Align(alignment: Alignment.centerRight, child: Text('نغمة التنبيه')),
+              StatefulBuilder(
+                builder: (c, set) => Column(
+                  children: [
+                    RadioListTile<String>(
+                      title: const Text('تنبيه كلاسيكي'),
+                      value: 'classic',
+                      groupValue: tone,
+                      onChanged: (v) { tone = v!; set(() {}); },
+                    ),
+                    RadioListTile<String>(
+                      title: const Text('نغمة هادئة'),
+                      value: 'soft',
+                      groupValue: tone,
+                      onChanged: (v) { tone = v!; set(() {}); },
+                    ),
+                    RadioListTile<String>(
+                      title: const Text('رنين قوي'),
+                      value: 'strong',
+                      groupValue: tone,
+                      onChanged: (v) { tone = v!; set(() {}); },
+                    ),
+                  ],
+                ),
+              ),
+              TextButton(
+                onPressed: () => _playTone(tone),
+                child: const Text('تجربة النغمة'),
+              ),
+            ],
           ),
           actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(ctx, false),
-              child: const Text('إلغاء'),
-            ),
-            FilledButton(
-              onPressed: () => Navigator.pop(ctx, true),
-              child: const Text('حفظ'),
-            ),
+            TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('إلغاء')),
+            FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('حفظ')),
           ],
         ),
       ),
     );
     if (ok == true) {
-      final formatted =
-          '${time.hour.toString().padLeft(2, '0')}:${time.minute.toString().padLeft(2, '0')}';
-      final title = labelCtrl.text.trim().isEmpty ? 'منبه $formatted' : labelCtrl.text.trim();
-      widget.onUpdate(() {
-        widget.alarms.add({'title': title, 'time': formatted, 'enabled': true});
-        widget.onPushNotification('تمت إضافة منبه', '$title عند الساعة $formatted');
+      final title = label.text.trim().isEmpty ? 'منبه $formatted' : label.text.trim();
+      setState(() {
+        _alarms.add({'title': title, 'time': formatted, 'enabled': true, 'tone': tone, 'last': ''});
+        _pushNotification('تمت إضافة منبه', '$title عند الساعة $formatted');
       });
     }
-    labelCtrl.dispose();
+    label.dispose();
   }
 
-  @override
-  Widget build(BuildContext context) {
-    final hasWallpaper =
-        widget.wallpaperPath != null && File(widget.wallpaperPath!).existsSync();
-
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(_titles[_section]),
-        centerTitle: true,
-        actions: [
-          IconButton(
-            tooltip: 'الإشعارات',
-            icon: Badge(
-              isLabelVisible: widget.notifications.isNotEmpty,
-              label: Text('${widget.notifications.length}'),
-              child: const Icon(Icons.notifications_outlined),
-            ),
-            onPressed: () => _selectSection(7),
+  Widget _buildWallpaper() {
+    final g = _gradients[_wallpaperIndex % _gradients.length];
+    return Positioned.fill(
+      child: Opacity(
+        opacity: 0.16,
+        child: Container(
+          decoration: BoxDecoration(
+            gradient: LinearGradient(colors: g, begin: Alignment.topRight, end: Alignment.bottomLeft),
           ),
-          IconButton(
-            tooltip: 'الإعدادات',
-            icon: const Icon(Icons.settings_outlined),
-            onPressed: () => _selectSection(9),
-          ),
-        ],
-      ),
-      drawer: _buildDrawer(),
-      body: Stack(
-        fit: StackFit.expand,
-        children: [
-          if (hasWallpaper)
-            Opacity(
-              opacity: widget.wallpaperOpacity.clamp(0.05, 0.8),
-              child: Image.file(
-                File(widget.wallpaperPath!),
-                fit: BoxFit.cover,
-              ),
-            ),
-          _buildContent(),
-        ],
-      ),
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: _section < 5 ? _section : 0,
-        onDestinationSelected: (i) => _selectSection(i),
-        destinations: const [
-          NavigationDestination(icon: Icon(Icons.check_circle_outline), label: 'المهام'),
-          NavigationDestination(icon: Icon(Icons.repeat), label: 'العادات'),
-          NavigationDestination(icon: Icon(Icons.flag_outlined), label: 'الأهداف'),
-          NavigationDestination(icon: Icon(Icons.favorite_border), label: 'الصحة'),
-          NavigationDestination(icon: Icon(Icons.account_balance_wallet_outlined), label: 'المالية'),
-        ],
+        ),
       ),
     );
-  }
-
-  Widget _buildDrawer() {
-    return Drawer(
-      child: ListView(
-        padding: EdgeInsets.zero,
-        children: [
-          UserAccountsDrawerHeader(
-            accountName: Text(widget.userName.isEmpty ? 'حسابي المحلي' : widget.userName),
-            accountEmail: Text(
-              widget.userEmail.isEmpty ? 'تخزين محلي داخل الجهاز' : widget.userEmail,
-            ),
-            currentAccountPicture: CircleAvatar(
-              child: Text(
-                widget.userName.isEmpty ? 'ح' : widget.userName.characters.first,
-                style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold),
-              ),
-            ),
-            decoration: BoxDecoration(color: widget.accent),
-          ),
-          _drawerTile(0, Icons.check_circle_outline, 'المهام اليومية'),
-          _drawerTile(1, Icons.repeat, 'العادات اليومية'),
-          _drawerTile(2, Icons.flag_outlined, 'الأهداف'),
-          _drawerTile(3, Icons.favorite_border, 'الصحة والماء والنوم'),
-          _drawerTile(4, Icons.account_balance_wallet_outlined, 'الإدارة المالية'),
-          _drawerTile(5, Icons.note_outlined, 'الملاحظات'),
-          const Divider(),
-          _drawerTile(6, Icons.alarm, 'المنبهات والتنبيهات'),
-          _drawerTile(7, Icons.notifications_outlined, 'مركز الإشعارات'),
-          const Divider(),
-          _drawerTile(8, Icons.person_outline, 'الحساب الشخصي'),
-          _drawerTile(9, Icons.settings_outlined, 'الإعدادات والخلفية'),
-        ],
-      ),
-    );
-  }
-
-  Widget _drawerTile(int idx, IconData icon, String label) {
-    return ListTile(
-      leading: Icon(icon),
-      title: Text(label),
-      selected: _section == idx,
-      onTap: () => _selectSection(idx, closeDrawer: true),
-    );
-  }
-
-  Widget _buildContent() {
-    switch (_section) {
-      case 0:
-        return _buildTasks();
-      case 1:
-        return _buildHabits();
-      case 2:
-        return _buildGoals();
-      case 3:
-        return _buildHealth();
-      case 4:
-        return _buildFinance();
-      case 5:
-        return _buildNotes();
-      case 6:
-        return _buildAlarms();
-      case 7:
-        return _buildNotifications();
-      case 8:
-        return _AccountPage(
-          name: widget.userName,
-          email: widget.userEmail,
-          bio: widget.userBio,
-          onSave: widget.onSaveAccount,
-        );
-      default:
-        return _buildSettings();
-    }
   }
 
   Widget _inputBar(String hint, VoidCallback onAdd) {
@@ -501,22 +353,168 @@ class _MainShellState extends State<MainShell> {
     );
   }
 
-  Widget _buildTasks() {
-    final filtered = widget.tasks.where((t) {
-      if (_taskFilter == 'الكل') return true;
-      return t['priority'] == _taskFilter;
-    }).toList();
+  Widget _topControls() {
+    if (_section > 4) return const SizedBox.shrink();
+    return Directionality(
+      textDirection: TextDirection.rtl,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+        child: Row(
+          children: [
+            Expanded(
+              child: TextField(
+                onChanged: (v) => setState(() => _query = v.trim().toLowerCase()),
+                decoration: InputDecoration(
+                  hintText: 'بحث...',
+                  prefixIcon: const Icon(Icons.search),
+                  filled: true,
+                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                  contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                ),
+              ),
+            ),
+            const SizedBox(width: 8),
+            _roundButton(Icons.add, () => _onAddPressed()),
+            const SizedBox(width: 8),
+            _roundButton(Icons.filter_alt_outlined, () => _onFilterPressed()),
+          ],
+        ),
+      ),
+    );
+  }
 
+  Widget _roundButton(IconData icon, VoidCallback onTap) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(12),
+      child: Container(
+        width: 44,
+        height: 44,
+        decoration: BoxDecoration(
+          color: Theme.of(context).colorScheme.primary,
+          borderRadius: BorderRadius.circular(12),
+        ),
+        child: Icon(icon, color: Colors.white, size: 20),
+      ),
+    );
+  }
+
+  void _onAddPressed() {
+    switch (_section) {
+      case 0:
+        final txt = _input.text.trim();
+        if (txt.isEmpty) return;
+        setState(() {
+          _tasks.add({'title': txt, 'priority': _taskPriority, 'done': false});
+          _input.clear();
+        });
+        break;
+      case 1:
+        final txt = _input.text.trim();
+        if (txt.isEmpty) return;
+        setState(() {
+          _habits.add({'name': txt, 'done': false, 'streak': 0});
+          _input.clear();
+        });
+        break;
+      case 2:
+        final txt = _input.text.trim();
+        if (txt.isEmpty) return;
+        setState(() {
+          _goals.add({'title': txt, 'progress': 0.0});
+          _input.clear();
+        });
+        break;
+      case 3:
+        if (_waterCups < 8) setState(() => _waterCups++);
+        break;
+      case 4:
+        final title = _input.text.trim();
+        final amount = double.tryParse(_amountInput.text.trim()) ?? 0;
+        if (title.isEmpty || amount <= 0) return;
+        setState(() {
+          _finance.insert(0, {'title': title, 'amount': amount, 'type': _financeType});
+          _input.clear();
+          _amountInput.clear();
+        });
+        break;
+      case 5:
+        final txt = _input.text.trim();
+        if (txt.isEmpty) return;
+        setState(() {
+          _notes.insert(0, {'text': txt, 'date': DateTime.now().toIso8601String().substring(0, 10)});
+          _input.clear();
+        });
+        break;
+      case 6:
+        _addAlarm();
+        break;
+    }
+  }
+
+  void _onFilterPressed() {
+    final opts = _section == 0
+        ? ['الكل', 'عالية', 'متوسطة', 'منخفضة']
+        : _section == 4
+            ? ['الكل', 'دخل', 'مصروف']
+            : _section == 1
+                ? ['الكل', 'منجزة', 'غير منجزة']
+                : ['الكل'];
+    showModalBottomSheet(
+      context: context,
+      builder: (ctx) => Directionality(
+        textDirection: TextDirection.rtl,
+        child: ListView(
+          shrinkWrap: true,
+          children: opts.map((o) {
+            return ListTile(
+              title: Text(o),
+              selected: _taskFilter == o,
+              onTap: () {
+                setState(() => _taskFilter = o);
+                Navigator.pop(ctx);
+              },
+            );
+          }).toList(),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildContent() {
+    switch (_section) {
+      case 0:
+        return _buildTasks();
+      case 1:
+        return _buildHabits();
+      case 2:
+        return _buildGoals();
+      case 3:
+        return _buildHealth();
+      case 4:
+        return _buildFinance();
+      case 5:
+        return _buildNotes();
+      case 6:
+        return _buildAlarms();
+      case 7:
+        return _buildNotifications();
+      case 8:
+        return _buildAccount();
+      default:
+        return _buildSettings();
+    }
+  }
+
+  Widget _buildTasks() {
+    final filtered = _tasks.where((t) {
+      final mq = _query.isEmpty || (t['title'] ?? '').toLowerCase().contains(_query);
+      final mf = _taskFilter == 'الكل' || t['priority'] == _taskFilter;
+      return mq && mf;
+    }).toList();
     return Column(
       children: [
-        _inputBar('أضف مهمة جديدة...', () {
-          final txt = _input.text.trim();
-          if (txt.isEmpty) return;
-          widget.onUpdate(() {
-            widget.tasks.add({'title': txt, 'priority': _taskPriority, 'done': false});
-            _input.clear();
-          });
-        }),
+        _inputBar('أضف مهمة جديدة...', () => _onAddPressed()),
         SingleChildScrollView(
           scrollDirection: Axis.horizontal,
           padding: const EdgeInsets.symmetric(horizontal: 12),
@@ -533,22 +531,6 @@ class _MainShellState extends State<MainShell> {
             }).toList(),
           ),
         ),
-        SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-          child: Row(
-            children: ['الكل', 'عالية', 'متوسطة', 'منخفضة'].map((f) {
-              return Padding(
-                padding: const EdgeInsets.only(left: 6),
-                child: FilterChip(
-                  label: Text('عرض: $f'),
-                  selected: _taskFilter == f,
-                  onSelected: (_) => setState(() => _taskFilter = f),
-                ),
-              );
-            }).toList(),
-          ),
-        ),
         Expanded(
           child: filtered.isEmpty
               ? const Center(child: Text('لا توجد مهام بعد.'))
@@ -556,13 +538,13 @@ class _MainShellState extends State<MainShell> {
                   itemCount: filtered.length,
                   itemBuilder: (ctx, i) {
                     final t = filtered[i];
-                    final realIndex = widget.tasks.indexOf(t);
+                    final realIndex = _tasks.indexOf(t);
                     return Card(
                       margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
                       child: ListTile(
                         leading: Checkbox(
                           value: t['done'] == true,
-                          onChanged: (v) => widget.onUpdate(() => t['done'] = v ?? false),
+                          onChanged: (v) => setState(() => t['done'] = v ?? false),
                         ),
                         title: Text(
                           t['title'] ?? '',
@@ -573,8 +555,7 @@ class _MainShellState extends State<MainShell> {
                         subtitle: Text('الأولوية: ${t['priority']}'),
                         trailing: IconButton(
                           icon: const Icon(Icons.delete_outline),
-                          onPressed: () =>
-                              widget.onUpdate(() => widget.tasks.removeAt(realIndex)),
+                          onPressed: () => setState(() => _tasks.removeAt(realIndex)),
                         ),
                       ),
                     );
@@ -586,33 +567,31 @@ class _MainShellState extends State<MainShell> {
   }
 
   Widget _buildHabits() {
+    final filtered = _habits.where((h) {
+      final mq = _query.isEmpty || (h['name'] ?? '').toLowerCase().contains(_query);
+      final mf = _taskFilter == 'الكل' ||
+          (_taskFilter == 'منجزة' && h['done'] == true) ||
+          (_taskFilter == 'غير منجزة' && h['done'] != true);
+      return mq && mf;
+    }).toList();
     return Column(
       children: [
-        _inputBar('أضف عادة يومية...', () {
-          final txt = _input.text.trim();
-          if (txt.isEmpty) return;
-          widget.onUpdate(() {
-            widget.habits.add({'name': txt, 'done': false, 'streak': 0});
-            _input.clear();
-          });
-        }),
+        _inputBar('أضف عادة يومية...', () => _onAddPressed()),
         Expanded(
-          child: widget.habits.isEmpty
+          child: filtered.isEmpty
               ? const Center(child: Text('لا توجد عادات بعد.'))
               : ListView.builder(
-                  itemCount: widget.habits.length,
+                  itemCount: filtered.length,
                   itemBuilder: (ctx, i) {
-                    final h = widget.habits[i];
+                    final h = filtered[i];
                     final done = h['done'] == true;
                     return Card(
                       margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
                       child: ListTile(
                         leading: IconButton(
-                          icon: Icon(
-                            done ? Icons.check_circle : Icons.circle_outlined,
-                            color: done ? Colors.green : null,
-                          ),
-                          onPressed: () => widget.onUpdate(() {
+                          icon: Icon(done ? Icons.check_circle : Icons.circle_outlined,
+                              color: done ? Colors.green : null),
+                          onPressed: () => setState(() {
                             h['done'] = !done;
                             int st = (h['streak'] as int? ?? 0) + (h['done'] == true ? 1 : -1);
                             if (st < 0) st = 0;
@@ -623,7 +602,7 @@ class _MainShellState extends State<MainShell> {
                         subtitle: Text('الالتزام: ${h['streak'] ?? 0} يوم'),
                         trailing: IconButton(
                           icon: const Icon(Icons.delete_outline),
-                          onPressed: () => widget.onUpdate(() => widget.habits.removeAt(i)),
+                          onPressed: () => setState(() => _habits.remove(h)),
                         ),
                       ),
                     );
@@ -635,23 +614,18 @@ class _MainShellState extends State<MainShell> {
   }
 
   Widget _buildGoals() {
+    final filtered = _goals.where((g) =>
+        _query.isEmpty || (g['title'] ?? '').toLowerCase().contains(_query)).toList();
     return Column(
       children: [
-        _inputBar('أضف هدفاً جديداً...', () {
-          final txt = _input.text.trim();
-          if (txt.isEmpty) return;
-          widget.onUpdate(() {
-            widget.goals.add({'title': txt, 'progress': 0.0});
-            _input.clear();
-          });
-        }),
+        _inputBar('أضف هدفاً جديداً...', () => _onAddPressed()),
         Expanded(
-          child: widget.goals.isEmpty
+          child: filtered.isEmpty
               ? const Center(child: Text('لا توجد أهداف بعد.'))
               : ListView.builder(
-                  itemCount: widget.goals.length,
+                  itemCount: filtered.length,
                   itemBuilder: (ctx, i) {
-                    final g = widget.goals[i];
+                    final g = filtered[i];
                     final p = ((g['progress'] as num?)?.toDouble() ?? 0.0).clamp(0.0, 1.0);
                     return Card(
                       margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
@@ -663,14 +637,12 @@ class _MainShellState extends State<MainShell> {
                             Row(
                               children: [
                                 Expanded(
-                                  child: Text(
-                                    g['title'] ?? '',
-                                    style: const TextStyle(fontWeight: FontWeight.bold),
-                                  ),
+                                  child: Text(g['title'] ?? '',
+                                      style: const TextStyle(fontWeight: FontWeight.bold)),
                                 ),
                                 IconButton(
                                   icon: const Icon(Icons.delete_outline),
-                                  onPressed: () => widget.onUpdate(() => widget.goals.removeAt(i)),
+                                  onPressed: () => setState(() => _goals.remove(g)),
                                 ),
                               ],
                             ),
@@ -683,15 +655,13 @@ class _MainShellState extends State<MainShell> {
                                 Row(
                                   children: [
                                     TextButton(
-                                      onPressed: () => widget.onUpdate(() {
-                                        g['progress'] = (p - 0.1).clamp(0.0, 1.0);
-                                      }),
+                                      onPressed: () => setState(
+                                          () => g['progress'] = (p - 0.1).clamp(0.0, 1.0)),
                                       child: const Text('-10%'),
                                     ),
                                     TextButton(
-                                      onPressed: () => widget.onUpdate(() {
-                                        g['progress'] = (p + 0.1).clamp(0.0, 1.0);
-                                      }),
+                                      onPressed: () => setState(
+                                          () => g['progress'] = (p + 0.1).clamp(0.0, 1.0)),
                                       child: const Text('+10%'),
                                     ),
                                   ],
@@ -711,7 +681,7 @@ class _MainShellState extends State<MainShell> {
 
   Widget _buildHealth() {
     const waterGoal = 8;
-    final ratio = (widget.waterCups / waterGoal).clamp(0.0, 1.0);
+    final ratio = (_waterCups / waterGoal).clamp(0.0, 1.0);
     return ListView(
       padding: const EdgeInsets.all(14),
       children: [
@@ -720,9 +690,11 @@ class _MainShellState extends State<MainShell> {
             padding: const EdgeInsets.all(16),
             child: Column(
               children: [
-                const Text('شرب الماء اليومي', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+                const Text('شرب الماء اليومي',
+                    style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
                 const SizedBox(height: 8),
-                Text('${widget.waterCups} / $waterGoal أكواب', style: const TextStyle(fontSize: 24, fontWeight: FontWeight.bold)),
+                Text('$_waterCups / $waterGoal أكواب',
+                    style: const TextStyle(fontSize: 24, fontWeight: FontWeight.bold)),
                 const SizedBox(height: 10),
                 LinearProgressIndicator(value: ratio, minHeight: 10),
                 const SizedBox(height: 12),
@@ -730,13 +702,13 @@ class _MainShellState extends State<MainShell> {
                   spacing: 10,
                   children: [
                     FilledButton(
-                      onPressed: () {
-                        if (widget.waterCups < waterGoal) widget.onSetWater(widget.waterCups + 1);
-                      },
+                      onPressed: () => setState(() {
+                        if (_waterCups < waterGoal) _waterCups++;
+                      }),
                       child: const Text('إضافة كوب'),
                     ),
                     OutlinedButton(
-                      onPressed: () => widget.onSetWater(0),
+                      onPressed: () => setState(() => _waterCups = 0),
                       child: const Text('إعادة التصفير'),
                     ),
                   ],
@@ -751,16 +723,18 @@ class _MainShellState extends State<MainShell> {
             padding: const EdgeInsets.all(16),
             child: Column(
               children: [
-                const Text('ساعات النوم اليوم', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+                const Text('ساعات النوم اليوم',
+                    style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
                 const SizedBox(height: 8),
-                Text('${widget.sleepHours.toStringAsFixed(1)} ساعة', style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold)),
+                Text('${_sleepHours.toStringAsFixed(1)} ساعة',
+                    style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold)),
                 Slider(
-                  value: widget.sleepHours.clamp(0, 12),
+                  value: _sleepHours.clamp(0, 12),
                   min: 0,
                   max: 12,
                   divisions: 24,
-                  label: widget.sleepHours.toStringAsFixed(1),
-                  onChanged: (v) => widget.onSetSleep(v),
+                  label: _sleepHours.toStringAsFixed(1),
+                  onChanged: (v) => setState(() => _sleepHours = v),
                 ),
               ],
             ),
@@ -771,18 +745,17 @@ class _MainShellState extends State<MainShell> {
   }
 
   Widget _buildFinance() {
-    double income = 0;
-    double expense = 0;
-    for (final e in widget.finance) {
+    double income = 0, expense = 0;
+    for (final e in _finance) {
       final a = (e['amount'] as num?)?.toDouble() ?? 0;
-      if (e['type'] == 'دخل') {
-        income += a;
-      } else {
-        expense += a;
-      }
+      if (e['type'] == 'دخل') income += a; else expense += a;
     }
     final balance = income - expense;
-
+    final filtered = _finance.where((f) {
+      final mq = _query.isEmpty || (f['title'] ?? '').toLowerCase().contains(_query);
+      final mf = _taskFilter == 'الكل' || f['type'] == _taskFilter;
+      return mq && mf;
+    }).toList();
     return Column(
       children: [
         Padding(
@@ -795,7 +768,7 @@ class _MainShellState extends State<MainShell> {
                 children: [
                   _stat('الدخل', income.toStringAsFixed(2), Colors.green),
                   _stat('المصروف', expense.toStringAsFixed(2), Colors.red),
-                  _stat('الصافي', balance.toStringAsFixed(2), widget.accent),
+                  _stat('الصافي', balance.toStringAsFixed(2), _accent),
                 ],
               ),
             ),
@@ -849,46 +822,29 @@ class _MainShellState extends State<MainShell> {
                 onSelected: (_) => setState(() => _financeType = 'دخل'),
               ),
               const Spacer(),
-              FilledButton(
-                onPressed: () {
-                  final title = _input.text.trim();
-                  final amount = double.tryParse(_amountInput.text.trim()) ?? 0;
-                  if (title.isEmpty || amount <= 0) return;
-                  widget.onUpdate(() {
-                    widget.finance.insert(0, {
-                      'title': title,
-                      'amount': amount,
-                      'type': _financeType,
-                    });
-                    _input.clear();
-                    _amountInput.clear();
-                  });
-                },
-                child: const Text('إضافة'),
-              ),
+              FilledButton(onPressed: () => _onAddPressed(), child: const Text('إضافة')),
             ],
           ),
         ),
         Expanded(
-          child: widget.finance.isEmpty
+          child: filtered.isEmpty
               ? const Center(child: Text('لا توجد معاملات مالية بعد.'))
               : ListView.builder(
-                  itemCount: widget.finance.length,
+                  itemCount: filtered.length,
                   itemBuilder: (ctx, i) {
-                    final f = widget.finance[i];
+                    final f = filtered[i];
                     final isIncome = f['type'] == 'دخل';
                     return Card(
                       margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
                       child: ListTile(
-                        leading: Icon(
-                          isIncome ? Icons.arrow_downward : Icons.arrow_upward,
-                          color: isIncome ? Colors.green : Colors.red,
-                        ),
+                        leading: Icon(isIncome ? Icons.arrow_downward : Icons.arrow_upward,
+                            color: isIncome ? Colors.green : Colors.red),
                         title: Text(f['title'] ?? ''),
-                        subtitle: Text('${f['type']} - ${((f['amount'] as num?)?.toDouble() ?? 0).toStringAsFixed(2)}'),
+                        subtitle: Text(
+                            '${f['type']} - ${((f['amount'] as num?)?.toDouble() ?? 0).toStringAsFixed(2)}'),
                         trailing: IconButton(
                           icon: const Icon(Icons.delete_outline),
-                          onPressed: () => widget.onUpdate(() => widget.finance.removeAt(i)),
+                          onPressed: () => setState(() => _finance.remove(f)),
                         ),
                       ),
                     );
@@ -909,26 +865,18 @@ class _MainShellState extends State<MainShell> {
   }
 
   Widget _buildNotes() {
+    final filtered = _notes.where((n) =>
+        _query.isEmpty || (n['text'] ?? '').toLowerCase().contains(_query)).toList();
     return Column(
       children: [
-        _inputBar('اكتب ملاحظة جديدة...', () {
-          final txt = _input.text.trim();
-          if (txt.isEmpty) return;
-          widget.onUpdate(() {
-            widget.notes.insert(0, {
-              'text': txt,
-              'date': DateTime.now().toIso8601String().substring(0, 10),
-            });
-            _input.clear();
-          });
-        }),
+        _inputBar('اكتب ملاحظة جديدة...', () => _onAddPressed()),
         Expanded(
-          child: widget.notes.isEmpty
+          child: filtered.isEmpty
               ? const Center(child: Text('لا توجد ملاحظات بعد.'))
               : ListView.builder(
-                  itemCount: widget.notes.length,
+                  itemCount: filtered.length,
                   itemBuilder: (ctx, i) {
-                    final n = widget.notes[i];
+                    final n = filtered[i];
                     return Card(
                       margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
                       child: ListTile(
@@ -936,7 +884,7 @@ class _MainShellState extends State<MainShell> {
                         subtitle: Text(n['date'] ?? ''),
                         trailing: IconButton(
                           icon: const Icon(Icons.delete_outline),
-                          onPressed: () => widget.onUpdate(() => widget.notes.removeAt(i)),
+                          onPressed: () => setState(() => _notes.remove(n)),
                         ),
                       ),
                     );
@@ -959,28 +907,28 @@ class _MainShellState extends State<MainShell> {
           ),
         ),
         Expanded(
-          child: widget.alarms.isEmpty
+          child: _alarms.isEmpty
               ? const Center(child: Text('لا توجد منبهات بعد.'))
               : ListView.builder(
-                  itemCount: widget.alarms.length,
+                  itemCount: _alarms.length,
                   itemBuilder: (ctx, i) {
-                    final a = widget.alarms[i];
+                    final a = _alarms[i];
                     return Card(
                       margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
                       child: ListTile(
                         leading: const Icon(Icons.alarm),
                         title: Text(a['title'] ?? ''),
-                        subtitle: Text('الوقت: ${a['time']}'),
+                        subtitle: Text('الوقت: ${a['time']} · النغمة: ${_toneName(a['tone'])}'),
                         trailing: Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
                             Switch(
                               value: a['enabled'] == true,
-                              onChanged: (v) => widget.onUpdate(() => a['enabled'] = v),
+                              onChanged: (v) => setState(() => a['enabled'] = v),
                             ),
                             IconButton(
                               icon: const Icon(Icons.delete_outline),
-                              onPressed: () => widget.onUpdate(() => widget.alarms.removeAt(i)),
+                              onPressed: () => setState(() => _alarms.remove(a)),
                             ),
                           ],
                         ),
@@ -993,8 +941,14 @@ class _MainShellState extends State<MainShell> {
     );
   }
 
+  String _toneName(String? t) {
+    if (t == 'soft') return 'نغمة هادئة';
+    if (t == 'strong') return 'رنين قوي';
+    return 'تنبيه كلاسيكي';
+  }
+
   Widget _buildNotifications() {
-    if (widget.notifications.isEmpty) {
+    if (_notifications.isEmpty) {
       return const Center(child: Text('لا توجد إشعارات حالياً.'));
     }
     return Column(
@@ -1004,16 +958,16 @@ class _MainShellState extends State<MainShell> {
           child: Align(
             alignment: Alignment.centerLeft,
             child: OutlinedButton(
-              onPressed: () => widget.onUpdate(() => widget.notifications.clear()),
+              onPressed: () => setState(() => _notifications.clear()),
               child: const Text('مسح جميع الإشعارات'),
             ),
           ),
         ),
         Expanded(
           child: ListView.builder(
-            itemCount: widget.notifications.length,
+            itemCount: _notifications.length,
             itemBuilder: (ctx, i) {
-              final n = widget.notifications[i];
+              final n = _notifications[i];
               return Card(
                 margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
                 child: ListTile(
@@ -1029,6 +983,68 @@ class _MainShellState extends State<MainShell> {
     );
   }
 
+  Widget _buildAccount() {
+    final name = TextEditingController(text: _userName);
+    final email = TextEditingController(text: _userEmail);
+    final bio = TextEditingController(text: _userBio);
+    return ListView(
+      padding: const EdgeInsets.all(14),
+      children: [
+        Card(
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              children: [
+                TextField(
+                  controller: name,
+                  decoration: const InputDecoration(
+                    labelText: 'الاسم الكامل',
+                    border: OutlineInputBorder(),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: email,
+                  decoration: const InputDecoration(
+                    labelText: 'البريد الإلكتروني',
+                    border: OutlineInputBorder(),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: bio,
+                  maxLines: 3,
+                  decoration: const InputDecoration(
+                    labelText: 'نبذة عنك',
+                    border: OutlineInputBorder(),
+                  ),
+                ),
+                const SizedBox(height: 16),
+                SizedBox(
+                  width: double.infinity,
+                  child: FilledButton(
+                    onPressed: () {
+                      setState(() {
+                        _userName = name.text.trim();
+                        _userEmail = email.text.trim();
+                        _userBio = bio.text.trim();
+                        _pushNotification('تم تحديث الحساب', 'تم حفظ بيانات ملفك الشخصي محلياً.');
+                      });
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(content: Text('تم حفظ بيانات الحساب محلياً.')),
+                      );
+                    },
+                    child: const Text('حفظ بيانات الحساب'),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
   Widget _buildSettings() {
     const colors = [
       Color(0xFF1F4B99),
@@ -1037,7 +1053,6 @@ class _MainShellState extends State<MainShell> {
       Color(0xFFB45309),
       Color(0xFFBE123C),
     ];
-
     return ListView(
       padding: const EdgeInsets.all(14),
       children: [
@@ -1045,8 +1060,8 @@ class _MainShellState extends State<MainShell> {
           child: SwitchListTile(
             secondary: const Icon(Icons.dark_mode_outlined),
             title: const Text('الوضع الليلي'),
-            value: widget.darkMode,
-            onChanged: widget.onSetDarkMode,
+            value: _darkMode,
+            onChanged: (v) => setState(() => _darkMode = v),
           ),
         ),
         Card(
@@ -1060,9 +1075,9 @@ class _MainShellState extends State<MainShell> {
                 Wrap(
                   spacing: 10,
                   children: colors.map((c) {
-                    final selected = c.value == widget.accent.value;
+                    final selected = c.value == _accent.value;
                     return InkWell(
-                      onTap: () => widget.onSetAccent(c),
+                      onTap: () => setState(() => _accent = c),
                       child: Container(
                         width: 36,
                         height: 36,
@@ -1085,144 +1100,186 @@ class _MainShellState extends State<MainShell> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text('خلفية التطبيق من الجهاز', style: TextStyle(fontWeight: FontWeight.bold)),
+                const Text('خلفية التطبيق', style: TextStyle(fontWeight: FontWeight.bold)),
+                const SizedBox(height: 10),
+                const Text('تدرّج لوني مدمج (يظهر بشفافية خلف المحتوى)'),
                 const SizedBox(height: 10),
                 Wrap(
                   spacing: 8,
-                  children: [
-                    FilledButton.icon(
-                      onPressed: _pickWallpaper,
-                      icon: const Icon(Icons.photo_library_outlined),
-                      label: const Text('اختيار صورة من الجهاز'),
-                    ),
-                    if (widget.wallpaperPath != null)
-                      OutlinedButton(
-                        onPressed: () => widget.onSetWallpaper(null),
-                        child: const Text('إزالة الخلفية'),
+                  children: List.generate(_gradients.length, (i) {
+                    final g = _gradients[i];
+                    final selected = i == _wallpaperIndex;
+                    return InkWell(
+                      onTap: () => setState(() => _wallpaperIndex = i),
+                      child: Container(
+                        width: 40,
+                        height: 40,
+                        decoration: BoxDecoration(
+                          gradient: LinearGradient(colors: g),
+                          shape: BoxShape.circle,
+                          border: selected ? Border.all(width: 3, color: Colors.black87) : null,
+                        ),
                       ),
-                  ],
+                    );
+                  }),
                 ),
-                if (widget.wallpaperPath != null) ...[
-                  const SizedBox(height: 10),
-                  Text('شفافية الخلفية: ${(widget.wallpaperOpacity * 100).round()}%'),
-                  Slider(
-                    value: widget.wallpaperOpacity.clamp(0.05, 0.8),
-                    min: 0.05,
-                    max: 0.8,
-                    onChanged: widget.onSetWallpaperOpacity,
-                  ),
-                ],
+              ],
+            ),
+          ),
+        ),
+        Card(
+          child: Padding(
+            padding: const EdgeInsets.all(14),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text('نغمة التنبيه الافتراضية', style: TextStyle(fontWeight: FontWeight.bold)),
+                const SizedBox(height: 6),
+                DropdownButton<String>(
+                  isExpanded: true,
+                  value: 'classic',
+                  items: const [
+                    DropdownMenuItem(value: 'classic', child: Text('تنبيه كلاسيكي')),
+                    DropdownMenuItem(value: 'soft', child: Text('نغمة هادئة')),
+                    DropdownMenuItem(value: 'strong', child: Text('رنين قوي')),
+                  ],
+                  onChanged: (_) {},
+                ),
+                const SizedBox(height: 8),
+                FilledButton.icon(
+                  onPressed: () => _playTone('classic'),
+                  icon: const Icon(Icons.volume_up),
+                  label: const Text('تجربة النغمة'),
+                ),
               ],
             ),
           ),
         ),
         const SizedBox(height: 10),
         OutlinedButton.icon(
-          onPressed: () async {
-            await widget.onResetAll();
-          },
+          onPressed: () => setState(() {
+            _tasks.clear();
+            _habits.clear();
+            _goals.clear();
+            _notes.clear();
+            _finance.clear();
+            _alarms.clear();
+            _notifications.clear();
+            _waterCups = 0;
+            _sleepHours = 0;
+            _userName = '';
+            _userEmail = '';
+            _userBio = '';
+          }),
           icon: const Icon(Icons.delete_forever_outlined, color: Colors.red),
           label: const Text('مسح جميع البيانات المحلية', style: TextStyle(color: Colors.red)),
         ),
       ],
     );
   }
-}
-
-class _AccountPage extends StatefulWidget {
-  final String name;
-  final String email;
-  final String bio;
-  final void Function(String, String, String) onSave;
-
-  const _AccountPage({
-    required this.name,
-    required this.email,
-    required this.bio,
-    required this.onSave,
-  });
-
-  @override
-  State<_AccountPage> createState() => _AccountPageState();
-}
-
-class _AccountPageState extends State<_AccountPage> {
-  late TextEditingController _name;
-  late TextEditingController _email;
-  late TextEditingController _bio;
-
-  @override
-  void initState() {
-    super.initState();
-    _name = TextEditingController(text: widget.name);
-    _email = TextEditingController(text: widget.email);
-    _bio = TextEditingController(text: widget.bio);
-  }
-
-  @override
-  void dispose() {
-    _name.dispose();
-    _email.dispose();
-    _bio.dispose();
-    super.dispose();
-  }
 
   @override
   Widget build(BuildContext context) {
-    return ListView(
-      padding: const EdgeInsets.all(14),
-      children: [
-        Card(
-          child: Padding(
-            padding: const EdgeInsets.all(16),
-            child: Column(
+    return MaterialApp(
+      debugShowCheckedModeBanner: false,
+      themeMode: _darkMode ? ThemeMode.dark : ThemeMode.light,
+      theme: ThemeData(useMaterial3: true, colorSchemeSeed: _accent, brightness: Brightness.light),
+      darkTheme:
+          ThemeData(useMaterial3: true, colorSchemeSeed: _accent, brightness: Brightness.dark),
+      home: Directionality(
+        textDirection: TextDirection.rtl,
+        child: Scaffold(
+          appBar: AppBar(
+            title: Text(_titles[_section]),
+            centerTitle: true,
+            actions: [
+              IconButton(
+                tooltip: 'الإشعارات',
+                icon: Badge(
+                  isLabelVisible: _notifications.isNotEmpty,
+                  label: Text('${_notifications.length}'),
+                  child: const Icon(Icons.notifications_outlined),
+                ),
+                onPressed: () => _selectSection(7),
+              ),
+              IconButton(
+                tooltip: 'الإعدادات',
+                icon: const Icon(Icons.settings_outlined),
+                onPressed: () => _selectSection(9),
+              ),
+            ],
+          ),
+          drawer: Drawer(
+            child: ListView(
+              padding: EdgeInsets.zero,
               children: [
-                TextField(
-                  controller: _name,
-                  decoration: const InputDecoration(
-                    labelText: 'الاسم الكامل',
-                    border: OutlineInputBorder(),
+                UserAccountsDrawerHeader(
+                  accountName: Text(_userName.isEmpty ? 'حسابي المحلي' : _userName),
+                  accountEmail: Text(_userEmail.isEmpty
+                      ? 'تخزين محلي داخل الجهاز'
+                      : _userEmail),
+                  currentAccountPicture: CircleAvatar(
+                    child: Text(_userName.isEmpty ? 'ح' : _userName[0],
+                        style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold)),
                   ),
+                  decoration: BoxDecoration(color: _accent),
                 ),
-                const SizedBox(height: 12),
-                TextField(
-                  controller: _email,
-                  decoration: const InputDecoration(
-                    labelText: 'البريد الإلكتروني',
-                    border: OutlineInputBorder(),
-                  ),
-                ),
-                const SizedBox(height: 12),
-                TextField(
-                  controller: _bio,
-                  maxLines: 3,
-                  decoration: const InputDecoration(
-                    labelText: 'نبذة عنك',
-                    border: OutlineInputBorder(),
-                  ),
-                ),
-                const SizedBox(height: 16),
-                SizedBox(
-                  width: double.infinity,
-                  child: FilledButton(
-                    onPressed: () {
-                      widget.onSave(
-                        _name.text.trim(),
-                        _email.text.trim(),
-                        _bio.text.trim(),
-                      );
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(content: Text('تم حفظ بيانات الحساب محلياً.')),
-                      );
-                    },
-                    child: const Text('حفظ بيانات الحساب'),
-                  ),
-                ),
+                _drawerTile(0, Icons.check_circle_outline, 'المهام اليومية'),
+                _drawerTile(1, Icons.repeat, 'العادات اليومية'),
+                _drawerTile(2, Icons.flag_outlined, 'الأهداف'),
+                _drawerTile(3, Icons.favorite_border, 'الصحة والماء والنوم'),
+                _drawerTile(4, Icons.account_balance_wallet_outlined, 'الإدارة المالية'),
+                _drawerTile(5, Icons.note_outlined, 'الملاحظات'),
+                const Divider(),
+                _drawerTile(6, Icons.alarm, 'المنبهات والتنبيهات'),
+                _drawerTile(7, Icons.notifications_outlined, 'مركز الإشعارات'),
+                const Divider(),
+                _drawerTile(8, Icons.person_outline, 'الحساب الشخصي'),
+                _drawerTile(9, Icons.settings_outlined, 'الإعدادات والخلفية'),
               ],
             ),
           ),
+          body: Stack(
+            fit: StackFit.expand,
+            children: [
+              _buildWallpaper(),
+              Column(
+                children: [
+                  _topControls(),
+                  Expanded(child: AnimatedSwitcher(
+                    duration: const Duration(milliseconds: 250),
+                    child: KeyedSubtree(
+                      key: ValueKey(_section),
+                      child: _buildContent(),
+                    ),
+                  )),
+                ],
+              ),
+            ],
+          ),
+          bottomNavigationBar: NavigationBar(
+            selectedIndex: _section < 5 ? _section : 0,
+            onDestinationSelected: (i) => _selectSection(i),
+            destinations: const [
+              NavigationDestination(icon: Icon(Icons.check_circle_outline), label: 'المهام'),
+              NavigationDestination(icon: Icon(Icons.repeat), label: 'العادات'),
+              NavigationDestination(icon: Icon(Icons.flag_outlined), label: 'الأهداف'),
+              NavigationDestination(icon: Icon(Icons.favorite_border), label: 'الصحة'),
+              NavigationDestination(
+                  icon: Icon(Icons.account_balance_wallet_outlined), label: 'المالية'),
+            ],
+          ),
         ),
-      ],
+      ),
+    );
+  }
+
+  Widget _drawerTile(int idx, IconData icon, String label) {
+    return ListTile(
+      leading: Icon(icon),
+      title: Text(label),
+      selected: _section == idx,
+      onTap: () => _selectSection(idx, closeDrawer: true),
     );
   }
 }
