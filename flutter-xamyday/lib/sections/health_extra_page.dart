@@ -19,7 +19,6 @@ class _ExercisePageState extends State<ExercisePage> {
   final TextEditingController _type = TextEditingController();
   final TextEditingController _minutes = TextEditingController();
   final TextEditingController _note = TextEditingController();
-  final TextEditingController _search = TextEditingController();
   String _query = '';
 
   List<Map<String, dynamic>> get _all => listOf(widget.app.db, 'exercises');

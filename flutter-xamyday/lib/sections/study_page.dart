@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:ui' show FontFeature;
 
 import 'package:flutter/material.dart';
 
@@ -472,50 +471,56 @@ class _CalculatorPageState extends State<CalculatorPage> {
 }
 
 /// Recursive-descent evaluator: numbers, + - * /, unary minus, parentheses.
-double evaluateExpression(String input) {
-  final s = input.replaceAll(' ', '');
-  var pos = 0;
-  double parseExpr() {
-    var v = parseTerm();
+double evaluateExpression(String input) => _Evaluator(input.replaceAll(' ', '')).run();
+
+class _Evaluator {
+  _Evaluator(this.s);
+  final String s;
+  int pos = 0;
+
+  double run() {
+    final v = _expr();
+    if (pos != s.length) throw const FormatException('unexpected input');
+    return v;
+  }
+
+  double _expr() {
+    var v = _term();
     while (pos < s.length && (s[pos] == '+' || s[pos] == '-')) {
       final op = s[pos++];
-      final r = parseTerm();
+      final r = _term();
       v = op == '+' ? v + r : v - r;
     }
     return v;
   }
 
-  double parseTerm() {
-    var v = parseFactor();
+  double _term() {
+    var v = _factor();
     while (pos < s.length && (s[pos] == '*' || s[pos] == '/')) {
       final op = s[pos++];
-      final r = parseFactor();
+      final r = _factor();
       v = op == '*' ? v * r : v / r;
     }
     return v;
   }
 
-  double parseFactor() {
+  double _factor() {
     if (pos < s.length && s[pos] == '-') {
       pos++;
-      return -parseFactor();
+      return -_factor();
     }
     if (pos < s.length && s[pos] == '(') {
       pos++;
-      final v = parseExpr();
+      final v = _expr();
       if (pos >= s.length || s[pos] != ')') throw const FormatException('missing )');
       pos++;
       return v;
     }
     final start = pos;
-    while (pos < s.length && (RegExp(r'[0-9.]').hasMatch(s[pos]))) {
+    while (pos < s.length && RegExp(r'[0-9.]').hasMatch(s[pos])) {
       pos++;
     }
     if (start == pos) throw const FormatException('number expected');
     return double.parse(s.substring(start, pos));
   }
-
-  final v = parseExpr();
-  if (pos != s.length) throw const FormatException('unexpected input');
-  return v;
 }
