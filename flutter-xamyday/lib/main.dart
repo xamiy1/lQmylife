@@ -5,6 +5,8 @@ import 'core/app_state.dart';
 import 'core/cloud.dart';
 import 'core/db.dart';
 import 'sections/health_page.dart';
+import 'sections/health_extra_page.dart';
+import 'sections/study_page.dart';
 import 'core/i18n.dart';
 import 'core/util.dart';
 import 'sections/common.dart';
@@ -198,7 +200,7 @@ class Shell extends StatefulWidget {
 class _ShellState extends State<Shell> {
   String _section = 'home';
 
-  static const List<String> _order = ['home', 'tasks', 'habits', 'notes', 'goals', 'water', 'sleep', 'account', 'settings'];
+  static const List<String> _order = ['home', 'tasks', 'habits', 'notes', 'goals', 'water', 'sleep', 'exercise', 'weight', 'study_tasks', 'study_timer', 'grades', 'calc', 'account', 'settings'];
 
   String _title() => I18n.t(_section);
 
@@ -212,6 +214,18 @@ class _ShellState extends State<Shell> {
         return NotesPage(app: appState);
       case 'goals':
         return GoalsPage(app: appState);
+      case 'exercise':
+        return ExercisePage(app: appState);
+      case 'weight':
+        return WeightPage(app: appState);
+      case 'study_tasks':
+        return StudyTasksPage(app: appState);
+      case 'study_timer':
+        return StudyTimerPage(app: appState);
+      case 'grades':
+        return StudyGradesPage(app: appState);
+      case 'calc':
+        return const CalculatorPage();
       case 'water':
         return WaterPage(app: appState);
       case 'sleep':
@@ -270,6 +284,18 @@ class _ShellState extends State<Shell> {
         return Icons.sticky_note_2_outlined;
       case 'goals':
         return Icons.flag_outlined;
+      case 'exercise':
+        return Icons.fitness_center;
+      case 'weight':
+        return Icons.monitor_weight_outlined;
+      case 'study_tasks':
+        return Icons.assignment_outlined;
+      case 'study_timer':
+        return Icons.timer_outlined;
+      case 'grades':
+        return Icons.school_outlined;
+      case 'calc':
+        return Icons.calculate_outlined;
       case 'water':
         return Icons.water_drop_outlined;
       case 'sleep':

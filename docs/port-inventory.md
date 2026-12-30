@@ -19,10 +19,12 @@ Legend: DONE = ported with the same behavior as the web code I read; PARTIAL = l
 | account | PARTIAL | display name, reset data, logout. TODO: profile fields (job, education, bio), password reset screen, local profile switch, usage stats |
 | settings | PARTIAL | language, dark mode. TODO: remaining settings from web routes.settings |
 | life-organizing | TODO | |
-| health-dashboard, health-exercise, health-weight, health-exdb, health-fitlife, health-weekly-plans | TODO | |
+| health-dashboard, health-exdb, health-fitlife, health-weekly-plans | TODO | |
+| health-exercise, health-weight | PARTIAL | today's exercise add/delete/search (type is free text, the web app uses a fixed list); weight add 20–300 kg, delete, last change. TODO: exercise types list, weight chart |
 | health-water, health-sleep | PARTIAL | see page table above (routes water and sleep in main.dart) |
-| study-dashboard, study-timer, study-tasks, study-chemistry-lab, study-physics-space, study-grades | TODO | |
-| calc | TODO | |
+| study-timer, study-tasks, study-grades | PARTIAL | timer: count up or countdown (5–120 min), saves sessions of 5 s or more, today's total. Tasks: add with subject and due date, toggle, delete, search. Grades: save subject/exam/score/total, average. TODO: study dashboard, subject filter, grade calculator modes
+| study-chemistry-lab, study-physics-space | TODO | |
+| calc | PARTIAL | + - * / and parentheses. TODO: history |
 | pdf-reader, pdf-library | TODO | |
 | html-playground, html-projects | TODO | |
 | reports | TODO | |
