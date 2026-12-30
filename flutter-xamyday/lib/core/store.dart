@@ -3,8 +3,6 @@ import 'dart:io';
 
 import 'package:flutter/services.dart';
 
-import 'db.dart';
-
 /// Local storage (replaces the browser localStorage). The app's files
 /// directory is requested from native code through a built-in MethodChannel,
 /// so no external plugin is needed.
