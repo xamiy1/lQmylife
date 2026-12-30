@@ -13,11 +13,14 @@ Legend: DONE = ported with the same behavior as the web code I read; PARTIAL = l
 | habits | DONE | add, toggle, streak rule (yesterday +1, else 1), delete, search |
 | notes | DONE | add, delete with confirm, search |
 | goals | PARTIAL | add, +10%/-10%, delete, search. TODO: goal achievements (recordGoalAchievement) |
-| home | PARTIAL | 4 of 7 cards (tasks, habits, notes, goals). TODO: health, study, reports, project lab cards, progress panel |
+| water | PARTIAL | intake add (ml or L), daily goal 250–10000 ml with 24h lock after save, ml/L display, last-7-day water is not shown. TODO: extra-reward units every 500 ml above goal, completion choice (50/20 points), wallet claims (mlRewardClaims) |
+| sleep | PARTIAL | today's hours (0.5–24), 7-day bar chart and recorded average, sleep target 4–12 (default 8). TODO: sleep reward points if any |
+| home | PARTIAL | 4 of 7 cards (tasks, habits, notes, goals). TODO: health cards (water, sleep), study, reports, project lab cards, progress panel |
 | account | PARTIAL | display name, reset data, logout. TODO: profile fields (job, education, bio), password reset screen, local profile switch, usage stats |
 | settings | PARTIAL | language, dark mode. TODO: remaining settings from web routes.settings |
 | life-organizing | TODO | |
-| health-dashboard, health-water, health-sleep, health-exercise, health-weight, health-exdb, health-fitlife, health-weekly-plans | TODO | |
+| health-dashboard, health-exercise, health-weight, health-exdb, health-fitlife, health-weekly-plans | TODO | |
+| health-water, health-sleep | PARTIAL | see page table above (routes water and sleep in main.dart) |
 | study-dashboard, study-timer, study-tasks, study-chemistry-lab, study-physics-space, study-grades | TODO | |
 | calc | TODO | |
 | pdf-reader, pdf-library | TODO | |
@@ -41,8 +44,8 @@ Sync: Firebase Auth and Firestore via REST (dart:io), same users/{uid} document 
 | health-dashboard | TODO |
 | health-exdb | TODO |
 | health-exercise | TODO |
-| health-sleep | TODO |
-| health-water | TODO |
+| health-sleep | PARTIAL |
+| health-water | PARTIAL |
 | health-weekly-plans | TODO |
 | health-weight | TODO |
 | home | TODO |

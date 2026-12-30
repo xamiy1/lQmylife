@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'core/app_state.dart';
 import 'core/cloud.dart';
 import 'core/db.dart';
+import 'sections/health_page.dart';
 import 'core/i18n.dart';
 import 'core/util.dart';
 import 'sections/common.dart';
@@ -197,7 +198,7 @@ class Shell extends StatefulWidget {
 class _ShellState extends State<Shell> {
   String _section = 'home';
 
-  static const List<String> _order = ['home', 'tasks', 'habits', 'notes', 'goals', 'account', 'settings'];
+  static const List<String> _order = ['home', 'tasks', 'habits', 'notes', 'goals', 'water', 'sleep', 'account', 'settings'];
 
   String _title() => I18n.t(_section);
 
@@ -211,6 +212,10 @@ class _ShellState extends State<Shell> {
         return NotesPage(app: appState);
       case 'goals':
         return GoalsPage(app: appState);
+      case 'water':
+        return WaterPage(app: appState);
+      case 'sleep':
+        return SleepPage(app: appState);
       case 'account':
         return AccountPage(app: appState);
       case 'settings':
@@ -265,6 +270,10 @@ class _ShellState extends State<Shell> {
         return Icons.sticky_note_2_outlined;
       case 'goals':
         return Icons.flag_outlined;
+      case 'water':
+        return Icons.water_drop_outlined;
+      case 'sleep':
+        return Icons.bedtime_outlined;
       case 'account':
         return Icons.person_outline;
       case 'settings':
