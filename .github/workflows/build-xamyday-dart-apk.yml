@@ -14,6 +14,7 @@ on:
 
 permissions:
   contents: write
+  issues: write
 
 jobs:
   build:
@@ -63,10 +64,26 @@ jobs:
           cp flutter-template/signing/debug.keystore "$HOME/.android/debug.keystore"
 
       - name: Analyze Dart code
+        id: analyze
         working-directory: flutter_build
         run: |
           flutter pub get
-          flutter analyze --no-fatal-infos
+          set +e
+          flutter analyze --no-fatal-infos > /tmp/analyze.txt 2>&1
+          code=$?
+          cat /tmp/analyze.txt
+          echo "code=$code" >> "$GITHUB_OUTPUT"
+
+      - name: Publish analyzer output when it fails
+        if: steps.analyze.outputs.code != '0'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh issue create --repo "${{ github.repository }}" --title "xamyday Dart analyze output (${GITHUB_SHA:0:7})" --body-file /tmp/analyze.txt || true
+
+      - name: Fail when analysis failed
+        if: steps.analyze.outputs.code != '0'
+        run: exit 1
 
       - name: Build release APK
         working-directory: flutter_build
