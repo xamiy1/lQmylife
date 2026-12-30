@@ -368,6 +368,10 @@ class HomePage extends StatelessWidget {
       (I18n.t('habits'), '$habitDone/${habits.length}', 'habits', pct(habitDone, habits.length)),
       (I18n.t('notes'), '${notes.length}', 'notes', 0),
       (I18n.t('goals'), '${goals.length}', 'goals', 0),
+      _waterCard(app),
+      _sleepCard(app),
+      _exerciseCard(app),
+      _studyCard(app),
     ];
     return ListView(
       padding: const EdgeInsets.all(16),
@@ -408,6 +412,37 @@ class HomePage extends StatelessWidget {
       ],
     );
   }
+}
+
+// Summary cards for the home screen; values come from the same fields the section pages write.
+(String, String, String, int) _waterCard(AppState app) {
+  final rec = (app.db['waterDaily'] as Map?)?[healthDayKey(app.db)] as Map?;
+  final intake = ((rec?['intakeMl'] ?? 0) as num).toDouble();
+  final goal = ((app.db['waterGoalMl'] ?? 2000) as num).toDouble();
+  final pct = goal <= 0 ? 0 : (intake / goal * 100).clamp(0, 100).round();
+  return (I18n.t('water'), '${intake.round()}/${goal.round()} ml', 'water', pct);
+}
+
+(String, String, String, int) _sleepCard(AppState app) {
+  final h = ((((app.db['sleep'] as Map?) ?? const {})[healthDayKey(app.db)]) ?? 0) as num;
+  final target = ((app.db['preferences'] as Map?)?['sleepGoalHours'] ?? 8) as num;
+  final pct = target <= 0 ? 0 : (h / target * 100).clamp(0, 100).round();
+  return (I18n.t('sleep'), h > 0 ? '${h.toStringAsFixed(1)} h' : '—', 'sleep', pct);
+}
+
+(String, String, String, int) _exerciseCard(AppState app) {
+  final today = todayKey();
+  final mins = listOf(app.db, 'exercises')
+      .where((e) => e['date'] == today)
+      .fold<int>(0, (a, e) => a + ((e['minutes'] ?? 0) as num).toInt());
+  return (I18n.t('exercise'), '$mins min', 'exercise', mins > 0 ? 100 : 0);
+}
+
+(String, String, String, int) _studyCard(AppState app) {
+  final study = app.db['study'] as Map?;
+  final tasks = ((study?['tasks'] as List?) ?? const []).whereType<Map>().toList();
+  final done = tasks.where((t) => t['done'] == true).length;
+  return (I18n.t('study_tasks'), '$done/${tasks.length}', 'study_tasks', tasks.isEmpty ? 0 : (done / tasks.length * 100).round());
 }
 
 class AccountPage extends StatelessWidget {
