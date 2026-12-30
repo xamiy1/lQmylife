@@ -1,0 +1,21 @@
+package __PACKAGE__
+
+import io.flutter.embedding.android.FlutterActivity
+import io.flutter.embedding.engine.FlutterEngine
+import io.flutter.plugin.common.MethodChannel
+
+// Built into the app (not a plugin): gives Dart the app files directory,
+// which the local data store needs.
+class MainActivity : FlutterActivity() {
+    override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
+        super.configureFlutterEngine(flutterEngine)
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "xamyday/platform")
+            .setMethodCallHandler { call, result ->
+                if (call.method == "filesDir") {
+                    result.success(filesDir.absolutePath)
+                } else {
+                    result.notImplemented()
+                }
+            }
+    }
+}

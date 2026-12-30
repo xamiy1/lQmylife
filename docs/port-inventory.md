@@ -1,0 +1,310 @@
+# xamyday port inventory
+
+Generated from life-app/index.html (commit 0fe9f64). Every JS function and every page id is listed so none is silently dropped.
+Status column is filled in as each item is ported to Dart. Items marked TODO are NOT yet ported.
+
+## Dart port status (flutter-xamyday/)
+
+Legend: DONE = ported with the same behavior as the web code I read; PARTIAL = listed parts done, rest TODO; TODO = not started.
+
+| page id | status | notes |
+|---|---|---|
+| tasks | PARTIAL | priority filter, add with date/time, toggle, delete, search, due status, completion time. TODO: achievements panel and achievement toasts, per-minute due-state refresh |
+| habits | DONE | add, toggle, streak rule (yesterday +1, else 1), delete, search |
+| notes | DONE | add, delete with confirm, search |
+| goals | PARTIAL | add, +10%/-10%, delete, search. TODO: goal achievements (recordGoalAchievement) |
+| water | PARTIAL | intake add (ml or L), daily goal 250–10000 ml with 24h lock after save, ml/L display, last-7-day water is not shown. TODO: extra-reward units every 500 ml above goal, completion choice (50/20 points), wallet claims (mlRewardClaims) |
+| sleep | PARTIAL | today's hours (0.5–24), 7-day bar chart and recorded average, sleep target 4–12 (default 8). TODO: sleep reward points if any |
+| home | PARTIAL | 4 of 7 cards (tasks, habits, notes, goals). TODO: health cards (water, sleep), study, reports, project lab cards, progress panel |
+| account | PARTIAL | display name, reset data, logout. TODO: profile fields (job, education, bio), password reset screen, local profile switch, usage stats |
+| settings | PARTIAL | language, dark mode. TODO: remaining settings from web routes.settings |
+| life-organizing | TODO | |
+| health-dashboard, health-exercise, health-weight, health-exdb, health-fitlife, health-weekly-plans | TODO | |
+| health-water, health-sleep | PARTIAL | see page table above (routes water and sleep in main.dart) |
+| study-dashboard, study-timer, study-tasks, study-chemistry-lab, study-physics-space, study-grades | TODO | |
+| calc | TODO | |
+| pdf-reader, pdf-library | TODO | |
+| html-playground, html-projects | TODO | |
+| reports | TODO | |
+| contact-vault | TODO | |
+| media | TODO | |
+| achievements / levels | TODO | ACHIEVEMENTS list (6 badges) and levels |
+| auth: Google login, guest profile picker | TODO | email/password and guest are done |
+| ads | REMOVED | decision: no ads in the Flutter version |
+
+Sync: Firebase Auth and Firestore via REST (dart:io), same users/{uid} document as the web app. Sign-in pulls the cloud copy when it exists (same as the web restore); otherwise local data is pushed. Keys the Dart app does not know are kept.
+
+## Pages (27)
+| page id | status |
+|---|---|
+| calc | TODO |
+| contact-vault | TODO |
+| goals | TODO |
+| habits | TODO |
+| health-dashboard | TODO |
+| health-exdb | TODO |
+| health-exercise | TODO |
+| health-sleep | PARTIAL |
+| health-water | PARTIAL |
+| health-weekly-plans | TODO |
+| health-weight | TODO |
+| home | TODO |
+| html-playground | TODO |
+| html-projects | TODO |
+| life-organizing | TODO |
+| notes | TODO |
+| pdf-library | TODO |
+| pdf-reader | TODO |
+| reports | TODO |
+| settings | TODO |
+| study-chemistry-lab | TODO |
+| study-dashboard | TODO |
+| study-grades | TODO |
+| study-physics-space | TODO |
+| study-tasks | TODO |
+| study-timer | TODO |
+| tasks | TODO |
+
+## JavaScript functions (239)
+| line | function | status |
+|---|---|---|
+| 241 | isEditable | TODO |
+| 818 | localize | TODO |
+| 818 | closeSplash | TODO |
+| 985 | getDeviceLanguage | TODO |
+| 1011 | t | TODO |
+| 1012 | tp | TODO |
+| 1038 | sectionTranslationScope | TODO |
+| 1041 | sectionOf | TODO |
+| 1042 | titleOf | TODO |
+| 1051 | accentName | TODO |
+| 1054 | hexToHsl | TODO |
+| 1055 | hslToHex | TODO |
+| 1056 | withL | TODO |
+| 1057 | withLS | TODO |
+| 1058 | hexToRgb | TODO |
+| 1059 | rgba | TODO |
+| 1079 | resetDBForStorageScope | TODO |
+| 1083 | activateStorageScope | TODO |
+| 1095 | load | TODO |
+| 1143 | fireConfetti | TODO |
+| 1166 | getSectionPoints | TODO |
+| 1181 | getLevel | TODO |
+| 1182 | updateLevels | TODO |
+| 1202 | save | TODO |
+| 1216 | toast | TODO |
+| 1217 | toEn | TODO |
+| 1218 | todayKey | TODO |
+| 1219 | getLocale | TODO |
+| 1220 | arDate | TODO |
+| 1221 | arShort | TODO |
+| 1222 | arFullTime | TODO |
+| 1223 | esc | TODO |
+| 1224 | dayName | TODO |
+| 1226 | fmtSize | TODO |
+| 1229 | getTips | TODO |
+| 1230 | getRandomTips | TODO |
+| 1231 | tipsCardHTML | TODO |
+| 1233 | searchBarHTML | TODO |
+| 1234 | bindSearch | TODO |
+| 1235 | filterList | TODO |
+| 1236 | confirmBox | TODO |
+| 1241 | getDays | TODO |
+| 1244 | getCategories | TODO |
+| 1302 | getExDb | TODO |
+| 1303 | getExercisesByCat | TODO |
+| 1304 | getExerciseByName | TODO |
+| 1305 | diffLabel | TODO |
+| 1306 | diffClass | TODO |
+| 1309 | getStudyTips | TODO |
+| 1311 | getDisplayNow | TODO |
+| 1328 | updateDateTime | TODO |
+| 1332 | applyPalette | TODO |
+| 1333 | applyPreferences | TODO |
+| 1334 | applyTheme | TODO |
+| 1335 | applyLanguage | TODO |
+| 1339 | navigate | TODO |
+| 1410 | appSvgIcon | TODO |
+| 1415 | bottomNavIcon | TODO |
+| 1439 | renderBottomNav | TODO |
+| 1474 | buildDrawer | TODO |
+| 1504 | renderDrawerActive | TODO |
+| 1505 | openDrawer | TODO |
+| 1506 | closeDrawer | TODO |
+| 1511 | rebuildUIAfterLangChange | TODO |
+| 1533 | createAdBanner | TODO |
+| 1713 | copyToClipboard | TODO |
+| 1714 | fallbackCopy | TODO |
+| 1715 | shareApp | TODO |
+| 1780 | achievementState | TODO |
+| 1790 | recordTaskAchievement | TODO |
+| 1791 | recordGoalAchievement | TODO |
+| 1795 | achievementCopy | TODO |
+| 1796 | checkAchievementUnlocks | TODO |
+| 1797 | achievementsHTML | TODO |
+| 1802 | formatTaskDuration | TODO |
+| 1823 | getPriorityMeta | TODO |
+| 1824 | draw | TODO |
+| 1832 | add | TODO |
+| 1854 | draw | TODO |
+| 1855 | add | TODO |
+| 1868 | draw | TODO |
+| 1880 | draw | TODO |
+| 2296 | validateBackupData | TODO |
+| 2334 | readBackupDocument | TODO |
+| 2347 | buildBackupPreview | TODO |
+| 2363 | buildRestoredDatabase | TODO |
+| 2515 | dC | TODO |
+| 2539 | draw | TODO |
+| 2552 | draw | TODO |
+| 2568 | draw | TODO |
+| 2575 | showExDetail | TODO |
+| 2598 | renderMyPlans | TODO |
+| 2605 | openPlanEditor | TODO |
+| 2620 | renderDaysGrid | TODO |
+| 2622 | renderDayEditor | TODO |
+| 2634 | getTodayDayKey | TODO |
+| 2636 | renderTodayPlan | TODO |
+| 2642 | renderProgress | TODO |
+| 2743 | renderCalcInfo | TODO |
+| 2750 | renderCalcContent | TODO |
+| 2755 | playCalcClick | TODO |
+| 2777 | bindCalcLongDelete | TODO |
+| 2801 | toggleBasicOperandSign | TODO |
+| 2826 | renderBasicCalc | TODO |
+| 2846 | evaluateMathExpression | TODO |
+| 2854 | factorial | TODO |
+| 2855 | prefix | TODO |
+| 2856 | parse | TODO |
+| 2863 | safeEval | TODO |
+| 2865 | renderSciCalc | TODO |
+| 2885 | updateHint | TODO |
+| 2896 | factorial | TODO |
+| 2897 | evalSciExpr | TODO |
+| 2913 | renderConverter | TODO |
+| 2923 | setupUnitConverter | TODO |
+| 2925 | doConvert | TODO |
+| 2932 | convertValue | TODO |
+| 2937 | setupElectricCalc | TODO |
+| 2963 | ensureStudyData | TODO |
+| 2972 | formatStudyTime | TODO |
+| 2973 | studyTodayKey | TODO |
+| 2974 | studyDurationLabel | TODO |
+| 2975 | studySaveSession | TODO |
+| 2976 | pauseStudyTimer | TODO |
+| 2977 | studyTimerTick | TODO |
+| 3015 | unlockStudyAudio | TODO |
+| 3024 | playStudyTimerAlarm | TODO |
+| 3038 | playStudyTimerRunSound | TODO |
+| 3051 | showTip | TODO |
+| 3106 | draw | TODO |
+| 3132 | closeAll | TODO |
+| 3166 | drawInputs | TODO |
+| 3167 | drawRecords | TODO |
+| 3172 | getGrade | TODO |
+| 3189 | saveEd | TODO |
+| 3190 | runPreview | TODO |
+| 3191 | exportProject | TODO |
+| 3204 | importProject | TODO |
+| 3208 | draw | TODO |
+| 3217 | openPdfDB | TODO |
+| 3218 | savePdfFile | TODO |
+| 3219 | getPdfFile | TODO |
+| 3220 | deletePdfFile | TODO |
+| 3231 | openPdf | TODO |
+| 3241 | renderPdfPage | TODO |
+| 3246 | draw | TODO |
+| 3254 | startOnboarding | TODO |
+| 3276 | refreshLoginTexts | TODO |
+| 3287 | refreshOnbTexts | TODO |
+| 3303 | setupAuth | TODO |
+| 3316 | updateAuthTexts | TODO |
+| 3589 | getGuestProfileCandidates | TODO |
+| 3627 | renderGuestProfilePicker | TODO |
+| 3649 | activateGuestProfile | TODO |
+| 3666 | init | TODO |
+| 3766 | afterLogin | TODO |
+| 3786 | mlRefreshLiveUsage | TODO |
+| 3798 | mlSyncUsageToCloud | TODO |
+| 3838 | autoSelect | TODO |
+| 3936 | mlIsCloudUser | TODO |
+| 3937 | mlWalletRef | TODO |
+| 3938 | mlRefreshWallet | TODO |
+| 3957 | getXp | TODO |
+| 3958 | threshold | TODO |
+| 3959 | getLevel | TODO |
+| 3960 | addXP | TODO |
+| 4012 | earnedReports | TODO |
+| 4013 | currentReport | TODO |
+| 4014 | levelName | TODO |
+| 4015 | addProgressChip | TODO |
+| 4020 | buildModal | TODO |
+| 4021 | openProgress | TODO |
+| 4022 | renderProgress | TODO |
+| 4039 | clearRewardTimers | TODO |
+| 4040 | closeRewardModal | TODO |
+| 4046 | buildSponsor | TODO |
+| 4061 | startReward | TODO |
+| 4073 | paint | TODO |
+| 4101 | applyColor | TODO |
+| 4102 | applyReportTemplate | TODO |
+| 4103 | attachReportSelector | TODO |
+| 4104 | decorateSounds | TODO |
+| 4108 | playSynth | TODO |
+| 4114 | syncTimeXP | TODO |
+| 4115 | syncBadgeXP | TODO |
+| 4116 | init | TODO |
+| 4136 | countryLabel | TODO |
+| 4137 | ensureUI | TODO |
+| 4177 | persist | TODO |
+| 4200 | renderClock | TODO |
+| 4235 | countryNames | TODO |
+| 4241 | prefs | TODO |
+| 4242 | localizedCountry | TODO |
+| 4259 | setupCountry | TODO |
+| 4284 | status | TODO |
+| 4285 | load | TODO |
+| 4286 | render | TODO |
+| 4294 | form | TODO |
+| 4303 | saveContact | TODO |
+| 4309 | removeContact | TODO |
+| 4310 | importRows | TODO |
+| 4324 | parseVcf | TODO |
+| 4330 | exportVcf | TODO |
+| 4337 | openEditor | TODO |
+| 4349 | importDevice | TODO |
+| 4357 | installRoute | TODO |
+| 4563 | makeIcon | TODO |
+| 4564 | processTextNode | TODO |
+| 4567 | scan | TODO |
+| 4568 | start | TODO |
+| 4585 | ensureLife | TODO |
+| 4586 | lifeModal | TODO |
+| 4587 | normalPoints | TODO |
+| 4588 | addLifeAchievement | TODO |
+| 4589 | completeLife | TODO |
+| 4590 | toolbar | TODO |
+| 4591 | periodFilter | TODO |
+| 4592 | renderList | TODO |
+| 4593 | items | TODO |
+| 4594 | draw | TODO |
+| 4595 | addForm | TODO |
+| 4660 | installLifeSettings | TODO |
+| 4744 | dayStart | TODO |
+| 4745 | dayKey | TODO |
+| 4746 | waterUnit | TODO |
+| 4747 | rec | TODO |
+| 4748 | reward | TODO |
+| 4749 | saveHealth | TODO |
+| 4750 | dialog | TODO |
+| 4751 | waterRewardExtra | TODO |
+| 4752 | askWaterCompletion | TODO |
+| 4753 | reverseWaterRewardClaims | TODO |
+| 4816 | renderWater | TODO |
+| 4906 | draw | TODO |
+| 4908 | planTemplates | TODO |
+| 4909 | draw | TODO |
+| 4911 | getWeekStartIndex | TODO |
+| 4912 | weekStartDate | TODO |
+| 4913 | checkPlanWeek | TODO |
+

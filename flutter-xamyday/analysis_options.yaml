@@ -1,0 +1,4 @@
+# Plain analysis settings (no lint package is declared in pubspec.yaml).
+analyzer:
+  errors:
+    unused_import: warning
