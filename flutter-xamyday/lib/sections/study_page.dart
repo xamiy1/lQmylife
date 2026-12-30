@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../core/app_state.dart';
 import '../core/util.dart';
+import '../core/i18n.dart';
 import 'common.dart';
 import 'health_page.dart' show tr;
 
@@ -189,6 +190,8 @@ class _StudyGradesPageState extends State<StudyGradesPage> {
             ]),
           ),
         ),
+        const SizedBox(height: 12),
+        const GradeCalculatorCard(),
         const SizedBox(height: 12),
         Card(
           child: Padding(
@@ -522,5 +525,142 @@ class _Evaluator {
     }
     if (start == pos) throw const FormatException('number expected');
     return double.parse(s.substring(start, pos));
+  }
+}
+
+// ---------------------------------------------------------------- grade calculator (web routes['study-grades'])
+
+/// Formats a number the way JavaScript's String(n) does for the web app (50 -> "50", 2.5 -> "2.5").
+String _jsNum(double v) => v == v.roundToDouble() ? v.toInt().toString() : v.toString();
+
+/// Same thresholds and labels as the web getGrade().
+(String, Color) gradeFor(double p) {
+  final labels = I18n.ar
+      ? ['ممتاز (A)', 'جيد جداً (B)', 'جيد (C)', 'مقبول (D)', 'راسب (F)']
+      : ['Excellent (A)', 'Very Good (B)', 'Good (C)', 'Pass (D)', 'Fail (F)'];
+  if (p >= 90) return (labels[0], Colors.green);
+  if (p >= 80) return (labels[1], Colors.green);
+  if (p >= 70) return (labels[2], Colors.orange);
+  if (p >= 60) return (labels[3], Colors.orange);
+  return (labels[4], Colors.red);
+}
+
+class GradeCalculatorCard extends StatefulWidget {
+  const GradeCalculatorCard({super.key});
+  @override
+  State<GradeCalculatorCard> createState() => _GradeCalculatorCardState();
+}
+
+class _GradeCalculatorCardState extends State<GradeCalculatorCard> {
+  // 0: score + total -> percent, 1: total + percent -> score, 2: score + percent -> total
+  int _mode = 0;
+  final TextEditingController _a = TextEditingController();
+  final TextEditingController _b = TextEditingController();
+  String _text = '';
+  Color? _color;
+
+  String get _hintA => [tr('الدرجة', 'Score'), tr('المجموع الكلي', 'Total'), tr('الدرجة', 'Score')][_mode];
+  String get _hintB => [tr('المجموع الكلي', 'Total'), tr('النسبة %', 'Percentage %'), tr('النسبة %', 'Percentage %')][_mode];
+
+  void _setMode(int m) {
+    setState(() {
+      _mode = m;
+      _a.clear();
+      _b.clear();
+      _text = tr('أدخل القيم', 'Enter values');
+      _color = null;
+    });
+  }
+
+  void _calculate() {
+    final rawA = _a.text.trim(), rawB = _b.text.trim();
+    final a = double.tryParse(rawA.replaceAll(',', '.'));
+    final b = double.tryParse(rawB.replaceAll(',', '.'));
+    final invalid = tr('قيمة غير صحيحة', 'Invalid value');
+    setState(() {
+      if (rawA.isEmpty || rawB.isEmpty || a == null || b == null || !a.isFinite || !b.isFinite) {
+        _text = invalid;
+        _color = Colors.orange;
+        return;
+      }
+      switch (_mode) {
+        case 0:
+          // score (a) and total (b)
+          if (b <= 0 || a < 0 || a > b) {
+            _text = invalid;
+            _color = Colors.orange;
+            return;
+          }
+          final p = a / b * 100;
+          final g = gradeFor(p);
+          _text = '${p.toStringAsFixed(2)}% — ${g.$1}';
+          _color = g.$2;
+          break;
+        case 1:
+          // total (a) and percent (b)
+          if (a <= 0 || b < 0 || b > 100) {
+            _text = invalid;
+            _color = Colors.orange;
+            return;
+          }
+          _text = '${tr('الدرجة', 'Score')}: ${(b / 100 * a).toStringAsFixed(2)} / ${_jsNum(a)}';
+          _color = Colors.green;
+          break;
+        case 2:
+          // score (a) and percent (b)
+          if (a < 0 || b <= 0 || b > 100) {
+            _text = invalid;
+            _color = Colors.orange;
+            return;
+          }
+          _text = '${tr('المجموع الكلي', 'Total')}: ${(a * 100 / b).toStringAsFixed(2)}';
+          _color = Colors.green;
+          break;
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    _a.dispose();
+    _b.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final labels = [
+      tr('نسبة من الدرجة', 'Percent from score'),
+      tr('الدرجة من النسبة', 'Score from percent'),
+      tr('المجموع من النسبة', 'Total from percent'),
+    ];
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(14),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Text(tr('حاسبة الدرجات', 'Grade calculator'), style: const TextStyle(fontWeight: FontWeight.w800)),
+          const SizedBox(height: 8),
+          SegmentedButton<int>(
+            segments: [
+              for (var i = 0; i < 3; i++) ButtonSegment(value: i, label: Text(labels[i], style: const TextStyle(fontSize: 12))),
+            ],
+            selected: {_mode},
+            onSelectionChanged: (v) => _setMode(v.first),
+          ),
+          const SizedBox(height: 8),
+          Row(children: [
+            Expanded(child: TextField(controller: _a, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: InputDecoration(labelText: _hintA, border: const OutlineInputBorder()))),
+            const SizedBox(width: 8),
+            Expanded(child: TextField(controller: _b, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: InputDecoration(labelText: _hintB, border: const OutlineInputBorder()))),
+          ]),
+          const SizedBox(height: 8),
+          FilledButton(onPressed: _calculate, child: Text(tr('احسب', 'Calculate'))),
+          const SizedBox(height: 8),
+          Text(_text.isEmpty ? tr('أدخل القيم', 'Enter values') : _text,
+              textAlign: TextAlign.center,
+              style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: _color)),
+        ]),
+      ),
+    );
   }
 }
