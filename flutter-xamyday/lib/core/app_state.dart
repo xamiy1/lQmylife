@@ -1,0 +1,157 @@
+import 'dart:async';
+
+import 'package:flutter/foundation.dart';
+
+import 'cloud.dart';
+import 'db.dart';
+import 'i18n.dart';
+import 'store.dart';
+
+/// Holds the whole app data (same DB shape as the web app), saves it locally
+/// on every change and pushes it to the cloud when signed in.
+class AppState extends ChangeNotifier {
+  Map<String, dynamic> db = defaultDb();
+  CloudSession? session;
+  bool loaded = false;
+  String syncStatus = 'off'; // off | syncing | synced | failed | offline
+
+  Timer? _pushTimer;
+
+  Future<void> load() async {
+    final saved = await Store.readDb();
+    if (saved != null) db = normalizeDb(saved);
+    I18n.lang = (db['preferences'] is Map && (db['preferences'] as Map)['language'] is String)
+        ? (db['preferences'] as Map)['language'] as String
+        : 'ar';
+    final sess = await Store.readSession();
+    if (sess != null) {
+      try {
+        session = CloudSession.fromJson(sess);
+        syncStatus = 'syncing';
+      } catch (_) {
+        session = null;
+      }
+    }
+    loaded = true;
+    notifyListeners();
+    if (session != null) {
+      await pullFromCloud();
+    }
+  }
+
+  /// Saves locally right away and schedules a cloud push.
+  void save() {
+    Store.writeDb(db);
+    if (session != null) {
+      _pushTimer?.cancel();
+      _pushTimer = Timer(const Duration(milliseconds: 1200), pushToCloud);
+    }
+    notifyListeners();
+  }
+
+  void setLanguage(String lang) {
+    I18n.lang = lang;
+    (db['preferences'] as Map)['language'] = lang;
+    save();
+  }
+
+  void setDark(bool dark) {
+    db['dark'] = dark;
+    save();
+  }
+
+  Future<String?> signIn(String email, String password, {bool create = false}) async {
+    try {
+      final s = create
+          ? await Cloud.signUp(email, password)
+          : await Cloud.signIn(email, password);
+      session = s;
+      db['auth'] = {'username': (db['auth'] as Map)['username'] ?? '', 'isLoggedIn': true, 'email': s.email, 'uid': s.uid};
+      await Store.writeSession(s.toJson());
+      await pullFromCloud();
+      notifyListeners();
+      return null;
+    } on CloudException catch (e) {
+      return _friendly(e.message);
+    }
+  }
+
+  /// Keeps local data and the cloud copy identical after sign-in.
+  /// The cloud copy wins when it exists (same as the web restore).
+  Future<void> pullFromCloud() async {
+    final s = session;
+    if (s == null) return;
+    syncStatus = 'syncing';
+    notifyListeners();
+    try {
+      final fresh = await Cloud.fresh(s);
+      session = fresh;
+      await Store.writeSession(fresh.toJson());
+      final remote = await Cloud.pull(fresh);
+      if (remote != null && remote.isNotEmpty) {
+        final merged = normalizeDb(remote);
+        // Keep the local sign-in info and the chosen language.
+        merged['auth'] = db['auth'];
+        db = merged;
+        I18n.lang = ((db['preferences'] as Map?)?['language'] ?? 'ar').toString();
+        await Store.writeDb(db);
+      } else {
+        await Cloud.push(fresh, db);
+      }
+      syncStatus = 'synced';
+    } on CloudException catch (e) {
+      syncStatus = e.message == 'NETWORK' ? 'offline' : 'failed';
+      if (e.message == 'SESSION_EXPIRED') await signOut(keepLocal: true);
+    }
+    notifyListeners();
+  }
+
+  Future<void> pushToCloud() async {
+    final s = session;
+    if (s == null) return;
+    syncStatus = 'syncing';
+    notifyListeners();
+    try {
+      final fresh = await Cloud.fresh(s);
+      session = fresh;
+      await Store.writeSession(fresh.toJson());
+      await Cloud.push(fresh, db);
+      syncStatus = 'synced';
+    } on CloudException catch (e) {
+      syncStatus = e.message == 'NETWORK' ? 'offline' : 'failed';
+    }
+    notifyListeners();
+  }
+
+  Future<void> signOut({bool keepLocal = true}) async {
+    _pushTimer?.cancel();
+    session = null;
+    syncStatus = 'off';
+    db['auth'] = {'username': '', 'isLoggedIn': false, 'email': '', 'uid': ''};
+    await Store.writeSession(null);
+    if (!keepLocal) {
+      db = defaultDb();
+    }
+    await Store.writeDb(db);
+    notifyListeners();
+  }
+
+  void resetData() {
+    db['tasks'] = <dynamic>[];
+    db['habits'] = <dynamic>[];
+    db['notes'] = <dynamic>[];
+    db['goals'] = <dynamic>[];
+    save();
+  }
+
+  String _friendly(String code) {
+    if (code == 'NETWORK') return I18n.t('network_error');
+    if (code.contains('EMAIL_EXISTS')) return I18n.ar ? 'البريد مستخدم بالفعل' : 'Email already in use';
+    if (code.contains('EMAIL_NOT_FOUND') || code.contains('INVALID_PASSWORD') || code.contains('INVALID_LOGIN_CREDENTIALS')) {
+      return I18n.ar ? 'البريد أو كلمة المرور غير صحيحة' : 'Wrong email or password';
+    }
+    if (code.contains('WEAK_PASSWORD')) return I18n.t('validation_password');
+    if (code.contains('INVALID_EMAIL')) return I18n.t('validation_email');
+    return code;
+  }
+}

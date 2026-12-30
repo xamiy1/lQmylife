@@ -3,6 +3,34 @@
 Generated from life-app/index.html (commit 0fe9f64). Every JS function and every page id is listed so none is silently dropped.
 Status column is filled in as each item is ported to Dart. Items marked TODO are NOT yet ported.
 
+## Dart port status (flutter-xamyday/)
+
+Legend: DONE = ported with the same behavior as the web code I read; PARTIAL = listed parts done, rest TODO; TODO = not started.
+
+| page id | status | notes |
+|---|---|---|
+| tasks | PARTIAL | priority filter, add with date/time, toggle, delete, search, due status, completion time. TODO: achievements panel and achievement toasts, per-minute due-state refresh |
+| habits | DONE | add, toggle, streak rule (yesterday +1, else 1), delete, search |
+| notes | DONE | add, delete with confirm, search |
+| goals | PARTIAL | add, +10%/-10%, delete, search. TODO: goal achievements (recordGoalAchievement) |
+| home | PARTIAL | 4 of 7 cards (tasks, habits, notes, goals). TODO: health, study, reports, project lab cards, progress panel |
+| account | PARTIAL | display name, reset data, logout. TODO: profile fields (job, education, bio), password reset screen, local profile switch, usage stats |
+| settings | PARTIAL | language, dark mode. TODO: remaining settings from web routes.settings |
+| life-organizing | TODO | |
+| health-dashboard, health-water, health-sleep, health-exercise, health-weight, health-exdb, health-fitlife, health-weekly-plans | TODO | |
+| study-dashboard, study-timer, study-tasks, study-chemistry-lab, study-physics-space, study-grades | TODO | |
+| calc | TODO | |
+| pdf-reader, pdf-library | TODO | |
+| html-playground, html-projects | TODO | |
+| reports | TODO | |
+| contact-vault | TODO | |
+| media | TODO | |
+| achievements / levels | TODO | ACHIEVEMENTS list (6 badges) and levels |
+| auth: Google login, guest profile picker | TODO | email/password and guest are done |
+| ads | REMOVED | decision: no ads in the Flutter version |
+
+Sync: Firebase Auth and Firestore via REST (dart:io), same users/{uid} document as the web app. Sign-in pulls the cloud copy when it exists (same as the web restore); otherwise local data is pushed. Keys the Dart app does not know are kept.
+
 ## Pages (27)
 | page id | status |
 |---|---|
