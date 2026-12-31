@@ -16,9 +16,9 @@ Legend: DONE = ported with the same behavior as the web code I read; PARTIAL = l
 | water | PARTIAL | intake add (ml or L), today's log with delete, daily goal 250–10000 ml with 24h lock, extra-reward units (10 pts per full 500 ml above goal), completion dialog (achievement 50 pts or normal 20 pts), reversal on delete, rollback if the points update fails. Points use the wallet in lib/core/rewards.dart. TODO: last-7-day water display |
 | sleep | PARTIAL | today's hours (0.5–24), 7-day bar chart and recorded average, sleep target 4–12 (default 8). TODO: sleep reward points if any |
 | home | PARTIAL | 4 of 7 cards (tasks, habits, notes, goals). TODO: health cards (water, sleep), study, reports, project lab cards, progress panel |
-| account | PARTIAL | display name, reset data, logout. TODO: profile fields (job, education, bio), password reset screen, local profile switch, usage stats |
-| settings | PARTIAL | language, dark mode. TODO: remaining settings from web routes.settings |
-| life-organizing | TODO | |
+| account | PARTIAL | username (saved locally), sign-in status, sync status and sync now, password reset email (Cloud.sendPasswordReset), reset data, logout (keeps local data). TODO: profile fields (job, education, bio), local profile switch, usage stats |
+| settings | PARTIAL | language, dark mode, general (country, region, health day start, water unit), completion behaviour (lifeCompletionMode, lifeNormalPoints), levels and points summary, backup export and import in the web's mylife-backup format (schemaVersion 1, 25 MB limit, pre-restore copy, auth kept). Sounds, animations and quality profile are browser-only and excluded. TODO: CI verification of the file_selector and path_provider backup flow on device |
+| life-organizing | PARTIAL | overview from the web's final routes['life-organizing'] (life-app/index.html 4632): task progress, six stats, task status, top 3 upcoming dated tasks, top 3 recent notes. Web's high-priority count is always 0 because PRIORITY_KEYS does not match 'high'; the port copies that on purpose and is commented. TODO: CI verification |
 | health-dashboard | PARTIAL | water %, sleep, today's exercise, last weight, active FitLife plan count. TODO: FitLife completed weeks, life achievements count |
 | health-fitlife | PARTIAL | plans (create, activate, delete), plan days with exercises (add, remove), today's checklist, progress counts. TODO: 120 ready templates, exercise library, weekly completion points and dialogs |
 | health-exdb | PARTIAL | the 26-exercise library in both languages (generated from the web data), category filter, search, details. TODO: plan-editor integration and icons |
@@ -58,12 +58,12 @@ Sync: Firebase Auth and Firestore via REST (dart:io), same users/{uid} document 
 | home | TODO |
 | html-playground | TODO |
 | html-projects | TODO |
-| life-organizing | TODO |
+| life-organizing | PARTIAL | see the table above |
 | notes | TODO |
 | pdf-library | TODO |
 | pdf-reader | TODO |
 | reports | PARTIAL |
-| settings | TODO |
+| settings | PARTIAL | see the table above |
 | study-chemistry-lab | PARTIAL |
 | study-dashboard | TODO |
 | study-grades | TODO |

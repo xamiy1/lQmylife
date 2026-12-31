@@ -15,6 +15,8 @@ import 'sections/exercise_library_page.dart';
 import 'sections/achievements_page.dart';
 import 'sections/labs_page.dart';
 import 'sections/pdf_page.dart';
+import 'sections/life_page.dart';
+import 'sections/settings_page.dart';
 import 'core/i18n.dart';
 import 'core/util.dart';
 import 'sections/common.dart';
@@ -208,7 +210,7 @@ class Shell extends StatefulWidget {
 class _ShellState extends State<Shell> {
   String _section = 'home';
 
-  static const List<String> _order = ['home', 'tasks', 'habits', 'notes', 'goals', 'health_dashboard', 'reports', 'fitlife', 'exercise_library', 'weekly_plans', 'water', 'sleep', 'exercise', 'weight', 'study_dashboard', 'study_tasks', 'study_timer', 'grades', 'calc', 'contacts', 'achievements', 'chemistry_lab', 'physics_space', 'pdf_reader', 'pdf_library', 'account', 'settings'];
+  static const List<String> _order = ['home', 'tasks', 'habits', 'notes', 'goals', 'life_organizing', 'health_dashboard', 'reports', 'fitlife', 'exercise_library', 'weekly_plans', 'water', 'sleep', 'exercise', 'weight', 'study_dashboard', 'study_tasks', 'study_timer', 'grades', 'calc', 'contacts', 'achievements', 'chemistry_lab', 'physics_space', 'pdf_reader', 'pdf_library', 'account', 'settings'];
 
   String _title() => I18n.t(_section);
 
@@ -250,6 +252,8 @@ class _ShellState extends State<Shell> {
         return WeeklyPlansPage(app: appState);
       case 'achievements':
         return AchievementsPage(app: appState);
+      case 'life_organizing':
+        return LifeOrganizingPage(app: appState);
       case 'pdf_reader':
         return PdfReaderPage(app: appState);
       case 'pdf_library':
@@ -354,6 +358,8 @@ class _ShellState extends State<Shell> {
         return Icons.calendar_view_week_outlined;
       case 'achievements':
         return Icons.emoji_events_outlined;
+      case 'life_organizing':
+        return Icons.dashboard_outlined;
       case 'pdf_reader':
         return Icons.picture_as_pdf_outlined;
       case 'pdf_library':
@@ -509,90 +515,4 @@ class HomePage extends StatelessWidget {
   final tasks = ((study?['tasks'] as List?) ?? const []).whereType<Map>().toList();
   final done = tasks.where((t) => t['done'] == true).length;
   return (I18n.t('study_tasks'), '$done/${tasks.length}', 'study_tasks', tasks.isEmpty ? 0 : (done / tasks.length * 100).round());
-}
-
-class AccountPage extends StatelessWidget {
-  const AccountPage({super.key, required this.app});
-  final AppState app;
-
-  @override
-  Widget build(BuildContext context) {
-    final auth = app.db['auth'] as Map;
-    final signedIn = auth['isLoggedIn'] == true;
-    return ListView(
-      padding: const EdgeInsets.all(16),
-      children: [
-        Text(I18n.t('account'), style: Theme.of(context).textTheme.headlineSmall),
-        const SizedBox(height: 12),
-        Card(
-          child: ListTile(
-            leading: const Icon(Icons.person),
-            title: Text(signedIn ? '${I18n.t('signed_in_as')}: ${auth['email']}' : I18n.t('skip_login')),
-          ),
-        ),
-        Card(
-          child: ListTile(
-            leading: const Icon(Icons.restart_alt),
-            title: Text(I18n.t('reset_account')),
-            onTap: () async {
-              final ok = await confirmDialog(context, I18n.t('reset_account'), I18n.t('reset_account_msg'));
-              if (!ok) return;
-              app.resetData();
-              if (context.mounted) showToast(context, I18n.t('reset_done'));
-            },
-          ),
-        ),
-        if (signedIn)
-          Card(
-            child: ListTile(
-              leading: const Icon(Icons.logout),
-              title: Text(I18n.t('logout')),
-              onTap: () async {
-                final ok = await confirmDialog(context, I18n.t('logout'), I18n.t('logout_confirm'));
-                if (!ok) return;
-                await app.signOut(keepLocal: true);
-              },
-            ),
-          ),
-      ],
-    );
-  }
-}
-
-class SettingsPage extends StatelessWidget {
-  const SettingsPage({super.key, required this.app});
-  final AppState app;
-
-  @override
-  Widget build(BuildContext context) {
-    return ListView(
-      padding: const EdgeInsets.all(16),
-      children: [
-        Text(I18n.t('settings'), style: Theme.of(context).textTheme.headlineSmall),
-        const SizedBox(height: 12),
-        Card(
-          child: ListTile(
-            leading: const Icon(Icons.translate),
-            title: Text(I18n.t('language')),
-            trailing: SegmentedButton<String>(
-              segments: const [
-                ButtonSegment(value: 'ar', label: Text('العربية')),
-                ButtonSegment(value: 'en', label: Text('English')),
-              ],
-              selected: {I18n.lang},
-              onSelectionChanged: (s) => app.setLanguage(s.first),
-            ),
-          ),
-        ),
-        Card(
-          child: SwitchListTile(
-            secondary: const Icon(Icons.dark_mode_outlined),
-            title: Text(I18n.t('dark_mode')),
-            value: app.db['dark'] == true,
-            onChanged: (v) => app.setDark(v),
-          ),
-        ),
-      ],
-    );
-  }
 }
