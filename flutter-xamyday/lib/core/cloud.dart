@@ -157,6 +157,50 @@ class Cloud {
     await _request('PATCH', _docUri(s.uid, keys), body: {'fields': fields}, bearer: s.idToken);
   }
 
+  // ---------- Linkbook: users/{uid}/contactVault/{id} ----------
+
+  static String _vaultBase(String uid) =>
+      'https://firestore.googleapis.com/v1/projects/$firebaseProjectId/databases/(default)/documents/users/$uid/contactVault';
+
+  /// Lists every contact of the signed-in user (follows Firestore page tokens).
+  static Future<List<Map<String, dynamic>>> listContacts(CloudSession s) async {
+    final out = <Map<String, dynamic>>[];
+    String? token;
+    do {
+      final query = token == null ? '?pageSize=300' : '?pageSize=300&pageToken=${Uri.encodeQueryComponent(token)}';
+      final json = await _request('GET', Uri.parse('${_vaultBase(s.uid)}$query'), bearer: s.idToken);
+      final docs = json['documents'];
+      if (docs is List) {
+        for (final d in docs) {
+          if (d is! Map) continue;
+          final id = (d['name'] ?? '').toString().split('/').last;
+          final fields = d['fields'];
+          final data = fields is Map
+              ? fields.map((k, v) => MapEntry(k.toString(), _fromValue(v)))
+              : <String, dynamic>{};
+          data['id'] = id;
+          out.add(Map<String, dynamic>.from(data));
+        }
+      }
+      final next = json['nextPageToken'];
+      token = (next is String && next.isNotEmpty) ? next : null;
+    } while (token != null);
+    return out;
+  }
+
+  /// Creates or replaces one contact document (the full record is written).
+  static Future<void> saveContact(CloudSession s, String id, Map<String, dynamic> data) async {
+    final fields = <String, dynamic>{};
+    data.forEach((k, v) {
+      if (k != 'id' && v != null) fields[k] = _toValue(v);
+    });
+    await _request('PATCH', Uri.parse('${_vaultBase(s.uid)}/$id'), body: {'fields': fields}, bearer: s.idToken);
+  }
+
+  static Future<void> deleteContact(CloudSession s, String id) async {
+    await _request('DELETE', Uri.parse('${_vaultBase(s.uid)}/$id'), bearer: s.idToken);
+  }
+
   // ---------- Firestore value codec ----------
 
   static Map<String, dynamic> _toValue(dynamic v) {

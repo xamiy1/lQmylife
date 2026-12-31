@@ -30,7 +30,7 @@ Legend: DONE = ported with the same behavior as the web code I read; PARTIAL = l
 | pdf-reader, pdf-library | TODO | |
 | html-playground, html-projects | TODO | |
 | reports | TODO | |
-| contact-vault | TODO | |
+| contact-vault | PARTIAL | signed-in only. Add, edit, delete, search, stored in users/{uid}/contactVault. TODO: vCard/CSV import and export, device contact picker |
 | media | TODO | |
 | achievements / levels | TODO | ACHIEVEMENTS list (6 badges) and levels |
 | auth: Google login, guest profile picker | TODO | email/password and guest are done |
@@ -42,7 +42,7 @@ Sync: Firebase Auth and Firestore via REST (dart:io), same users/{uid} document 
 | page id | status |
 |---|---|
 | calc | TODO |
-| contact-vault | TODO |
+| contact-vault | PARTIAL |
 | goals | TODO |
 | habits | TODO |
 | health-dashboard | TODO |
