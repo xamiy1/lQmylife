@@ -16,6 +16,7 @@ import 'sections/achievements_page.dart';
 import 'sections/labs_page.dart';
 import 'sections/pdf_page.dart';
 import 'sections/life_page.dart';
+import 'sections/html_page.dart';
 import 'sections/settings_page.dart';
 import 'core/i18n.dart';
 import 'core/util.dart';
@@ -210,7 +211,7 @@ class Shell extends StatefulWidget {
 class _ShellState extends State<Shell> {
   String _section = 'home';
 
-  static const List<String> _order = ['home', 'tasks', 'habits', 'notes', 'goals', 'life_organizing', 'health_dashboard', 'reports', 'fitlife', 'exercise_library', 'weekly_plans', 'water', 'sleep', 'exercise', 'weight', 'study_dashboard', 'study_tasks', 'study_timer', 'grades', 'calc', 'contacts', 'achievements', 'chemistry_lab', 'physics_space', 'pdf_reader', 'pdf_library', 'account', 'settings'];
+  static const List<String> _order = ['home', 'tasks', 'habits', 'notes', 'goals', 'life_organizing', 'health_dashboard', 'reports', 'fitlife', 'exercise_library', 'weekly_plans', 'water', 'sleep', 'exercise', 'weight', 'study_dashboard', 'study_tasks', 'study_timer', 'grades', 'calc', 'contacts', 'achievements', 'chemistry_lab', 'physics_space', 'pdf_reader', 'pdf_library', 'html_playground', 'html_projects', 'account', 'settings'];
 
   String _title() => I18n.t(_section);
 
@@ -258,6 +259,10 @@ class _ShellState extends State<Shell> {
         return PdfReaderPage(app: appState);
       case 'pdf_library':
         return PdfLibraryPage(app: appState);
+      case 'html_playground':
+        return HtmlPlaygroundPage(app: appState);
+      case 'html_projects':
+        return HtmlProjectsPage(app: appState);
       case 'chemistry_lab':
         return const LabPlaceholderPage(
           titleAr: 'المختبر الكيميائي',
@@ -364,6 +369,10 @@ class _ShellState extends State<Shell> {
         return Icons.picture_as_pdf_outlined;
       case 'pdf_library':
         return Icons.library_books_outlined;
+      case 'html_playground':
+        return Icons.code;
+      case 'html_projects':
+        return Icons.folder_special_outlined;
       case 'chemistry_lab':
         return Icons.science_outlined;
       case 'physics_space':

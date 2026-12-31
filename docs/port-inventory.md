@@ -31,7 +31,7 @@ Legend: DONE = ported with the same behavior as the web code I read; PARTIAL = l
 | study-chemistry-lab, study-physics-space | PARTIAL | placeholder pages with the web's 'coming soon' wording (قريبا). Not functional, as in the web |
 | calc | PARTIAL | + - * / and parentheses. TODO: history |
 | pdf-reader, pdf-library | TODO | |
-| html-playground, html-projects | TODO | |
+| html-playground, html-projects | PARTIAL | three-tab editor (HTML, CSS, JS) with auto-save, preview in a WebView (webview_flutter), save up to 50 projects, open, delete, delete all, new project, export to a standalone .html file, import an .html file (splits style and script, same rules as the web). Not ported: the fullscreen button (the web only shows a 'preview disabled' message), the tips card. |
 | reports | PARTIAL | 7 days, 30 days, all. Tasks, habits, water (ml), sleep average, exercise minutes, task completion rate, comparison with the previous period of the same length, activity bars. TODO: custom date range, usage time and quality profile (browser-local in the web app) |
 | contact-vault | PARTIAL | signed-in only. Add, edit, delete, search, stored in users/{uid}/contactVault. TODO: vCard/CSV import and export, device contact picker |
 | media | TODO | |
@@ -57,8 +57,8 @@ Sync: Firebase Auth and Firestore via REST (dart:io), same users/{uid} document 
 | health-weekly-plans | TODO |
 | health-weight | TODO |
 | home | TODO |
-| html-playground | TODO |
-| html-projects | TODO |
+| html-playground | PARTIAL |
+| html-projects | PARTIAL |
 | life-organizing | PARTIAL | see the table above |
 | notes | TODO |
 | pdf-library | TODO |
