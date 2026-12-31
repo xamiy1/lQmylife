@@ -7,6 +7,7 @@ import 'core/cloud.dart';
 import 'sections/health_page.dart';
 import 'sections/home_page.dart';
 import 'sections/health_extra_page.dart';
+import 'sections/health_exercise_page.dart';
 import 'sections/calculator_page.dart';
 import 'sections/study_page.dart';
 import 'sections/dashboards_page.dart';
@@ -214,7 +215,7 @@ class Shell extends StatefulWidget {
 class _ShellState extends State<Shell> {
   String _section = 'home';
 
-  static const List<String> _order = ['home', 'tasks', 'habits', 'notes', 'goals', 'life_organizing', 'health_dashboard', 'reports', 'fitlife', 'exercise_library', 'weekly_plans', 'water', 'sleep', 'exercise', 'weight', 'study_dashboard', 'study_tasks', 'study_timer', 'grades', 'calc', 'contacts', 'achievements', 'chemistry_lab', 'physics_space', 'pdf_reader', 'pdf_library', 'html_playground', 'html_projects', 'media', 'account', 'settings'];
+  static const List<String> _order = ['home', 'tasks', 'habits', 'notes', 'goals', 'life_organizing', 'health_dashboard', 'reports', 'exercise_library', 'weekly_plans', 'water', 'sleep', 'exercise', 'weight', 'study_dashboard', 'study_tasks', 'study_timer', 'grades', 'calc', 'contacts', 'achievements', 'chemistry_lab', 'physics_space', 'pdf_reader', 'pdf_library', 'html_playground', 'html_projects', 'media', 'account', 'settings'];
 
   String _title() => I18n.t(_section);
 
@@ -233,7 +234,7 @@ class _ShellState extends State<Shell> {
       case 'study_dashboard':
         return StudyDashboardPage(app: appState);
       case 'exercise':
-        return ExercisePage(app: appState);
+        return ExerciseLandingPage(app: appState);
       case 'weight':
         return WeightPage(app: appState);
       case 'study_tasks':
