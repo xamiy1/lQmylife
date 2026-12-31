@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 
 import 'core/app_messenger.dart';
 import 'core/app_state.dart';
+import 'core/usage.dart';
 import 'core/cloud.dart';
 import 'sections/health_page.dart';
 import 'sections/home_page.dart';
@@ -214,6 +215,19 @@ class Shell extends StatefulWidget {
 
 class _ShellState extends State<Shell> {
   String _section = 'home';
+  late final UsageTracker _usage = UsageTracker(appState);
+
+  @override
+  void initState() {
+    super.initState();
+    _usage.start();
+  }
+
+  @override
+  void dispose() {
+    _usage.stop();
+    super.dispose();
+  }
 
   static const List<String> _order = ['home', 'tasks', 'habits', 'notes', 'goals', 'life_organizing', 'health_dashboard', 'reports', 'exercise_library', 'weekly_plans', 'water', 'sleep', 'exercise', 'weight', 'study_dashboard', 'study_tasks', 'study_timer', 'grades', 'calc', 'contacts', 'achievements', 'chemistry_lab', 'physics_space', 'pdf_reader', 'pdf_library', 'html_playground', 'html_projects', 'media', 'account', 'settings'];
 

@@ -1,16 +1,18 @@
 import 'package:flutter/material.dart';
 
 import '../core/app_state.dart';
-import '../core/db.dart';
 import '../core/i18n.dart';
+import '../core/report_data.dart';
+import '../core/report_pdf.dart';
 import '../core/util.dart';
 import 'health_page.dart' show tr;
 
-/// Reports (web routes.reports). Periods: 7 days, 30 days, all.
+/// Reports (web routes.reports, life-app/index.html 2650).
+/// Periods: 7, 30, 90 days, all, custom range. Comparison with the previous period of the same length.
 /// Differences from the web app:
-///  - water is shown in ml (the Dart water page stores ml, not cups);
-///  - usage time and the quality profile are not ported (they are browser-local in the web app);
-///  - the custom date range is not ported yet.
+///  - water is shown in ml (the Dart water page stores ml; the web report reads the legacy cup counter);
+///  - a negative usage change is shown with a minus sign (the web drops it);
+///  - the web's quality-profile extras (pro usage indicators) are not shown: the quality profile is excluded.
 class ReportsPage extends StatefulWidget {
   const ReportsPage({super.key, required this.app});
   final AppState app;
@@ -18,194 +20,130 @@ class ReportsPage extends StatefulWidget {
   State<ReportsPage> createState() => _ReportsPageState();
 }
 
-DateTime? _parseKey(String k) => DateTime.tryParse('${k}T12:00:00');
-
-String _keyOf(DateTime d) => todayKey(d);
-
-String _dayLabel(DateTime d) {
-  const en = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
-  const ar = ['الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت', 'الأحد'];
-  return (I18n.ar ? ar : en)[d.weekday - 1];
-}
-
-String _fmtDate(DateTime d) => '${d.day.toString().padLeft(2, '0')}/${d.month.toString().padLeft(2, '0')}/${d.year}';
-
-class _Day {
-  _Day(this.key, this.label, this.shortDate);
-  final String key;
-  final String label;
-  final String shortDate;
-  int tasksDone = 0;
-  int habitsDone = 0;
-  int water = 0;
-  double sleep = 0;
-  int exerciseMin = 0;
-}
-
-class _Totals {
-  int tasks = 0;
-  int habits = 0;
-  int water = 0;
-  double sleepAvg = 0;
-  int exercise = 0;
-}
-
 class _ReportsPageState extends State<ReportsPage> {
   String _period = '7';
+  DateTime? _customStart;
+  DateTime? _customEnd;
+  bool _exporting = false;
+
+  Future<void> _pickDate(bool start, ReportData data) async {
+    final init = start ? data.start : data.end;
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: init,
+      firstDate: DateTime(2000),
+      lastDate: DateTime(2100),
+    );
+    if (picked == null || !mounted) return;
+    setState(() {
+      if (start) {
+        _customStart = picked;
+      } else {
+        _customEnd = picked;
+      }
+    });
+  }
+
+  Future<void> _export(ReportData data) async {
+    setState(() => _exporting = true);
+    try {
+      await shareReportPdf(data, I18n.ar);
+    } catch (_) {
+      if (mounted) showToast(context, tr('تعذر إنشاء ملف PDF', 'Could not create the PDF'));
+    } finally {
+      if (mounted) setState(() => _exporting = false);
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
-    final db = widget.app.db;
-    final now = DateTime.now();
-    final today = DateTime(now.year, now.month, now.day);
-    final waterDaily = (db['waterDaily'] as Map?) ?? const {};
-    final sleepMap = (db['sleep'] as Map?) ?? const {};
-    final tasks = listOf(db, 'tasks');
-    final habits = listOf(db, 'habits');
-    final exercises = listOf(db, 'exercises');
-
-    String? taskDay(Map<String, dynamic> t) {
-      final c = ((t['completedAt'] ?? 0) as num).toInt();
-      return c > 0 ? _keyOf(DateTime.fromMillisecondsSinceEpoch(c)) : null;
-    }
-
-    // Earliest date with any recorded activity (used by the "all" period).
-    final allKeys = <String>[
-      ...waterDaily.keys.map((k) => k.toString()),
-      ...sleepMap.keys.map((k) => k.toString()),
-      ...exercises.map((e) => (e['date'] ?? '').toString()),
-      for (final t in tasks) if (taskDay(t) != null) taskDay(t)!,
-      for (final h in habits) if (h['lastDone'] != null) h['lastDone'].toString(),
-    ].where((k) => _parseKey(k) != null).toList()
-      ..sort();
-
-    final DateTime start;
-    if (_period == 'all') {
-      start = allKeys.isEmpty ? today : DateTime.parse(allKeys.first);
-    } else {
-      final count = int.tryParse(_period) ?? 7;
-      start = DateTime(today.year, today.month, today.day - (count - 1));
-    }
-    final end = today;
-    final startDay = DateTime(start.year, start.month, start.day);
-    final dayCount = DateTime.utc(end.year, end.month, end.day)
-            .difference(DateTime.utc(startDay.year, startDay.month, startDay.day))
-            .inDays +
-        1;
-
-    final days = <_Day>[];
-    for (var i = 0; i < dayCount; i++) {
-      final d = DateTime(startDay.year, startDay.month, startDay.day + i);
-      days.add(_Day(_keyOf(d), _dayLabel(d), '${d.day}/${d.month}'));
-    }
-    final byKey = {for (final d in days) d.key: d};
-    final startKey = days.first.key;
-    final endKey = days.last.key;
-
-    for (final e in waterDaily.entries) {
-      final d = byKey[e.key.toString()];
-      final rec = e.value;
-      if (d != null && rec is Map) d.water = (rec['intakeMl'] as num? ?? 0).toInt();
-    }
-    for (final e in sleepMap.entries) {
-      final d = byKey[e.key.toString()];
-      if (d != null) d.sleep = ((e.value ?? 0) as num).toDouble();
-    }
-    for (final t in tasks) {
-      final k = taskDay(t);
-      if (k != null) byKey[k]?.tasksDone++;
-    }
-    for (final h in habits) {
-      final k = h['lastDone']?.toString();
-      if (k != null) byKey[k]?.habitsDone++;
-    }
-    for (final e in exercises) {
-      final d = byKey[(e['date'] ?? '').toString()];
-      if (d != null) d.exerciseMin += ((e['minutes'] ?? 0) as num).toInt().clamp(0, 100000);
-    }
-
-    _Totals sumOf(Iterable<_Day> ds) {
-      final t = _Totals();
-      final sleeping = <double>[];
-      for (final d in ds) {
-        t.tasks += d.tasksDone;
-        t.habits += d.habitsDone;
-        t.water += d.water;
-        t.exercise += d.exerciseMin;
-        if (d.sleep > 0) sleeping.add(d.sleep);
-      }
-      t.sleepAvg = sleeping.isEmpty ? 0 : sleeping.reduce((a, b) => a + b) / sleeping.length;
-      return t;
-    }
-
-    final cur = sumOf(days);
-
-    // Previous period of the same length (web: previousStart .. previousEnd).
-    final prevStartKey = _keyOf(DateTime(startDay.year, startDay.month, startDay.day - dayCount));
-    final prevEndKey = _keyOf(DateTime(startDay.year, startDay.month, startDay.day - 1));
-    bool inPrev(String k) => k.compareTo(prevStartKey) >= 0 && k.compareTo(prevEndKey) <= 0;
-    var prevWater = 0;
-    for (final e in waterDaily.entries) {
-      final rec = e.value;
-      if (inPrev(e.key.toString()) && rec is Map) prevWater += (rec['intakeMl'] as num? ?? 0).toInt();
-    }
-    final prevSleep = sleepMap.entries.where((e) => inPrev(e.key.toString()) && ((e.value ?? 0) as num) > 0).map((e) => ((e.value ?? 0) as num).toDouble()).toList();
-    final prev = _Totals()
-      ..tasks = tasks.where((t) => taskDay(t) != null && inPrev(taskDay(t)!)).length
-      ..habits = habits.where((h) => h['lastDone'] != null && inPrev(h['lastDone'].toString())).length
-      ..water = prevWater
-      ..sleepAvg = prevSleep.isEmpty ? 0 : prevSleep.reduce((a, b) => a + b) / prevSleep.length
-      ..exercise = exercises.where((e) => inPrev((e['date'] ?? '').toString())).fold<int>(0, (a, e) => a + ((e['minutes'] ?? 0) as num).toInt());
-
-    final relevantTasks = tasks.where((t) {
-      final c = ((t['created'] ?? 0) as num).toInt();
-      final done = taskDay(t);
-      final createdIn = c > 0 && _keyOf(DateTime.fromMillisecondsSinceEpoch(c)).compareTo(startKey) >= 0 && _keyOf(DateTime.fromMillisecondsSinceEpoch(c)).compareTo(endKey) <= 0;
-      final doneIn = done != null && done.compareTo(startKey) >= 0 && done.compareTo(endKey) <= 0;
-      return createdIn || doneIn;
-    }).length;
-    final completionRate = relevantTasks == 0 ? 0 : (cur.tasks / relevantTasks * 100).round().clamp(0, 100);
-
-    final chartDays = days.length > 31
-        ? [for (var i = 0; i < days.length; i++) if (i % (days.length / 31).ceil() == 0 || i == days.length - 1) days[i]]
-        : days;
+    final ar = I18n.ar;
+    final theme = Theme.of(context);
+    final data = buildReport(
+      widget.app.db,
+      period: _period,
+      customStart: _customStart,
+      customEnd: _customEnd,
+      ar: ar,
+    );
+    final cur = data.cur;
+    final prev = data.prev;
+    final periodText = '${_fmtDate(data.start)} – ${_fmtDate(data.end)}';
+    final chartDays = sampleEvery(data.days, 31);
     final chartMax = chartDays.fold<int>(1, (m, d) => (d.tasksDone + d.habitsDone) > m ? d.tasksDone + d.habitsDone : m);
-    final showCompare = _period != 'all';
+    final tableDays = sampleEvery(data.days, 90);
 
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
-        Text(tr('التقارير', 'Reports'), style: Theme.of(context).textTheme.headlineSmall),
+        Text(tr('التقارير', 'Reports'), style: theme.textTheme.headlineSmall),
         const SizedBox(height: 10),
-        SegmentedButton<String>(
-          segments: [
-            ButtonSegment(value: '7', label: Text(tr('7 أيام', '7 days'))),
-            ButtonSegment(value: '30', label: Text(tr('30 يوماً', '30 days'))),
-            ButtonSegment(value: 'all', label: Text(tr('الكل', 'All'))),
+        DropdownButtonFormField<String>(
+          value: _period,
+          isExpanded: true,
+          decoration: InputDecoration(labelText: tr('الفترة الزمنية', 'Reporting period')),
+          items: [
+            DropdownMenuItem(value: '7', child: Text(tr('آخر 7 أيام', 'Last 7 days'))),
+            DropdownMenuItem(value: '30', child: Text(tr('آخر 30 يوماً', 'Last 30 days'))),
+            DropdownMenuItem(value: '90', child: Text(tr('آخر 90 يوماً', 'Last 90 days'))),
+            DropdownMenuItem(value: 'all', child: Text(tr('كل الفترة', 'All time'))),
+            DropdownMenuItem(value: 'custom', child: Text(tr('فترة مخصصة', 'Custom range'))),
           ],
-          selected: {_period},
-          onSelectionChanged: (v) => setState(() => _period = v.first),
+          onChanged: (v) => setState(() => _period = v ?? '7'),
         ),
-        const SizedBox(height: 6),
-        Text('${_fmtDate(startDay)} – ${_fmtDate(end)}', style: Theme.of(context).textTheme.bodySmall),
-        const SizedBox(height: 12),
+        if (_period == 'custom') ...[
+          const SizedBox(height: 10),
+          Row(children: [
+            Expanded(
+              child: OutlinedButton(
+                onPressed: () => _pickDate(true, data),
+                child: Text('${tr('من', 'From')}: ${_fmtDate(data.start)}'),
+              ),
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: OutlinedButton(
+                onPressed: () => _pickDate(false, data),
+                child: Text('${tr('إلى', 'To')}: ${_fmtDate(data.end)}'),
+              ),
+            ),
+          ]),
+        ],
+        const SizedBox(height: 14),
+        _section(tr('ملخص الفترة', 'Period summary') + ' · $periodText'),
         _statRow([
-          _stat(tr('المهام المنجزة', 'Tasks done'), '${cur.tasks}', showCompare ? _cmp(cur.tasks.toDouble(), prev.tasks.toDouble(), 0) : null),
-          _stat(tr('العادات المنجزة', 'Habits done'), '${cur.habits}', showCompare ? _cmp(cur.habits.toDouble(), prev.habits.toDouble(), 0) : null),
+          _stat(tr('المهام المنجزة', 'Tasks done'), '${cur.tasks}'),
+          _stat(tr('العادات المنجزة', 'Habits done'), '${cur.habits}'),
         ]),
         const SizedBox(height: 10),
         _statRow([
-          _stat(tr('الماء (ml)', 'Water (ml)'), '${cur.water}', showCompare ? _cmp(cur.water.toDouble(), prev.water.toDouble(), 0) : null),
-          _stat(tr('متوسط النوم', 'Sleep average'), '${cur.sleepAvg.toStringAsFixed(1)} h', showCompare ? _cmp(cur.sleepAvg, prev.sleepAvg, 1, unit: 'h') : null),
+          _stat(tr('الماء (ml)', 'Water (ml)'), '${cur.water}'),
+          _stat(tr('متوسط النوم', 'Sleep average'), '${cur.sleepAvg.toStringAsFixed(1)} ${tr('س', 'h')} (${cur.sleepDays} ${tr('أيام مسجلة', 'recorded days')})'),
         ]),
         const SizedBox(height: 10),
         _statRow([
-          _stat(tr('دقائق التمارين', 'Exercise minutes'), '${cur.exercise}', showCompare ? _cmp(cur.exercise.toDouble(), prev.exercise.toDouble(), 0) : null),
-          _stat(tr('نسبة إنجاز المهام', 'Task completion'), '$completionRate%', null),
+          _stat(tr('دقائق التمارين', 'Exercise minutes'), '${cur.exercise} ${tr('د', 'm')}'),
+          _stat(tr('وقت استخدام التطبيق', 'App usage time'), durationLabel(cur.usage, ar)),
         ]),
-        const SizedBox(height: 16),
-        Text(tr('النشاط خلال الفترة', 'Activity in this period'), style: const TextStyle(fontWeight: FontWeight.w800)),
-        const SizedBox(height: 8),
+        if (data.showCompare) ...[
+          _section(tr('مقارنة بالفترة السابقة المماثلة', 'Compared with the previous matching period')),
+          _statRow([
+            _cmpStat(tr('المهام المنجزة', 'Tasks done'), cur.tasks.toDouble(), prev.tasks.toDouble(), (v) => _num(v, 0)),
+            _cmpStat(tr('العادات المنجزة', 'Habits done'), cur.habits.toDouble(), prev.habits.toDouble(), (v) => _num(v, 0)),
+          ]),
+          const SizedBox(height: 10),
+          _statRow([
+            _cmpStat(tr('الماء (ml)', 'Water (ml)'), cur.water.toDouble(), prev.water.toDouble(), (v) => _num(v, 0)),
+            _cmpStat(tr('متوسط النوم', 'Sleep average'), cur.sleepAvg, prev.sleepAvg, (v) => _num(v, 1)),
+          ]),
+          const SizedBox(height: 10),
+          _statRow([
+            _cmpStat(tr('دقائق التمارين', 'Exercise minutes'), cur.exercise.toDouble(), prev.exercise.toDouble(), (v) => _num(v, 0)),
+            _cmpStat(tr('وقت استخدام التطبيق', 'App usage time'), cur.usage.toDouble(), prev.usage.toDouble(),
+                (v) => durationLabel(v.abs().round(), ar)),
+          ]),
+        ],
+        _section(tr('النشاط خلال الفترة', 'Activity during period')),
         SizedBox(
           height: 150,
           child: Row(
@@ -218,7 +156,7 @@ class _ReportsPageState extends State<ReportsPage> {
                     child: Column(mainAxisAlignment: MainAxisAlignment.end, children: [
                       Container(
                         height: ((d.tasksDone + d.habitsDone) / chartMax * 110).clamp(0, 110).toDouble(),
-                        decoration: BoxDecoration(color: Theme.of(context).colorScheme.primary, borderRadius: BorderRadius.circular(3)),
+                        decoration: BoxDecoration(color: theme.colorScheme.primary, borderRadius: BorderRadius.circular(3)),
                       ),
                       const SizedBox(height: 4),
                       Text(d.shortDate, style: const TextStyle(fontSize: 10)),
@@ -228,26 +166,95 @@ class _ReportsPageState extends State<ReportsPage> {
             ],
           ),
         ),
-        const SizedBox(height: 8),
-        Text(
-          '${tr('المهام', 'Tasks')} + ${tr('العادات', 'Habits')}',
-          style: Theme.of(context).textTheme.bodySmall,
+        const SizedBox(height: 6),
+        Text('${tr('المهام', 'Tasks')} + ${tr('العادات', 'Habits')}', style: theme.textTheme.bodySmall),
+        _section(tr('الحياة', 'Life Organizing')),
+        _statRow([
+          _stat(tr('المهام المنجزة', 'Tasks done'), '${cur.tasks}'),
+          _stat(tr('إجمالي المهام', 'Total tasks'), '${data.totalTasks}'),
+        ]),
+        const SizedBox(height: 10),
+        _statRow([
+          _stat(tr('العادات المنجزة', 'Habits done'), '${cur.habits}'),
+          _stat(tr('إجمالي العادات', 'Total habits'), '${data.totalHabits}'),
+        ]),
+        _section(tr('الصحة', 'Health')),
+        _statRow([
+          _stat(tr('الماء (ml)', 'Water (ml)'), '${cur.water}'),
+          _stat(tr('متوسط النوم', 'Sleep average'), '${cur.sleepAvg.toStringAsFixed(1)} ${tr('س', 'h')}'),
+        ]),
+        const SizedBox(height: 10),
+        _statRow([
+          _stat(tr('دقائق التمارين', 'Exercise minutes'), '${cur.exercise} ${tr('د', 'm')}'),
+          _stat(tr('آخر وزن', 'Last weight'),
+              data.lastWeightKg == null ? '—' : '${data.lastWeightKg!.toStringAsFixed(1)} ${tr('كغ', 'kg')}'),
+        ]),
+        _section(tr('التفاصيل اليومية', 'Daily Details')),
+        Card(
+          child: SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            padding: const EdgeInsets.all(8),
+            child: DataTable(
+              columnSpacing: 16,
+              columns: [
+                DataColumn(label: Text(tr('اليوم', 'Day'))),
+                DataColumn(label: Text(tr('المهام', 'Tasks'))),
+                DataColumn(label: Text(tr('العادات', 'Habits'))),
+                DataColumn(label: Text(tr('الماء (ml)', 'Water (ml)'))),
+                DataColumn(label: Text(tr('النوم', 'Sleep'))),
+                DataColumn(label: Text(tr('التمارين', 'Exercise'))),
+              ],
+              rows: [
+                for (final d in tableDays)
+                  DataRow(cells: [
+                    DataCell(Text('${d.label}\n${d.shortDate}')),
+                    DataCell(Text('${d.tasksDone}')),
+                    DataCell(Text('${d.habitsDone}')),
+                    DataCell(Text('${d.water}')),
+                    DataCell(Text(d.sleep > 0 ? '${_num(d.sleep, 1)} ${tr('س', 'h')}' : '—')),
+                    DataCell(Text('${d.exerciseMin} ${tr('د', 'm')}')),
+                  ]),
+              ],
+            ),
+          ),
         ),
-        const SizedBox(height: 12),
+        const SizedBox(height: 10),
         Text(
-          tr('يشمل الماء بالمللي لأن تطبيق Dart يخزنه بالمللي. وقت الاستخدام غير متوفر في هذه النسخة.',
-              'Water is in ml because the Dart app stores ml. Usage time is not available in this version.'),
-          style: Theme.of(context).textTheme.bodySmall,
+          tr(
+            'ملاحظة: تُحتسب المهام بتاريخ إكمالها المحفوظ. المهام القديمة التي لا تملك تاريخ إكمال لا تُنسب إلى فترة محددة. سجل العادات يحتفظ بتاريخ آخر إنجاز فقط، لذلك لا يمكن استعادة إنجازاتها التاريخية غير المحفوظة.',
+            'Note: Tasks are counted by their saved completion date. Legacy tasks without a completion timestamp are not assigned to a period. Habit data stores only the latest completion date, so earlier unrecorded completions cannot be reconstructed.',
+          ),
+          style: theme.textTheme.bodySmall,
+        ),
+        if (data.legacyTasks > 0)
+          Text(
+            '${tr('مهام مكتملة قديمة بلا تاريخ إكمال', 'Legacy completed tasks without completion dates')}: ${data.legacyTasks}',
+            style: theme.textTheme.bodySmall,
+          ),
+        if (data.sampledDays)
+          Text(
+            tr('تم تقليل صفوف الجدول للفترات الطويلة لسهولة القراءة.', 'Daily rows are sampled for long periods to keep the report readable.'),
+            style: theme.textTheme.bodySmall,
+          ),
+        const SizedBox(height: 12),
+        FilledButton.icon(
+          onPressed: _exporting ? null : () => _export(data),
+          icon: const Icon(Icons.picture_as_pdf_outlined),
+          label: Text(tr('تحميل PDF', 'Download PDF')),
         ),
       ],
     );
   }
 
-  String _cmp(double current, double previous, int decimals, {String unit = ''}) {
-    final diff = current - previous;
-    final sign = diff > 0 ? '+' : '';
-    final dStr = diff == 0 ? '0' : '$sign${diff.toStringAsFixed(decimals)}$unit';
-    return '${tr('السابق', 'Previous')}: ${previous.toStringAsFixed(decimals)}$unit · ${tr('التغير', 'Change')}: $dStr';
+  static String _fmtDate(DateTime d) => '${d.day.toString().padLeft(2, '0')}/${d.month.toString().padLeft(2, '0')}/${d.year}';
+
+  static String _num(double v, int decimals) => v.toStringAsFixed(decimals);
+
+  Widget _section(String title) {
+    return Padding(
+      padding: const EdgeInsets.only(top: 18, bottom: 8),
+      child: Text(title, style: const TextStyle(fontWeight: FontWeight.w800)),
+    );
   }
 
   Widget _statRow(List<Widget> children) {
@@ -256,18 +263,39 @@ class _ReportsPageState extends State<ReportsPage> {
       if (i > 0) out.add(const SizedBox(width: 10));
       out.add(Expanded(child: children[i]));
     }
-    return Row(children: out);
+    return Row(crossAxisAlignment: CrossAxisAlignment.start, children: out);
   }
 
-  Widget _stat(String label, String value, String? compare) {
+  Widget _stat(String label, String value) {
     return Card(
       child: Padding(
         padding: const EdgeInsets.all(12),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text(label, style: const TextStyle(fontWeight: FontWeight.w700)),
           const SizedBox(height: 4),
-          Text(value, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w900)),
-          if (compare != null) Text(compare, style: Theme.of(context).textTheme.bodySmall),
+          Text(value, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w900)),
+        ]),
+      ),
+    );
+  }
+
+  /// Web compareValue(): current value, then "Previous: x · Change: +y / -y".
+  /// The sign is shown for both directions (the web drops it for durations).
+  Widget _cmpStat(String label, double cur, double prev, String Function(double) fmt) {
+    final diff = cur - prev;
+    final sign = diff > 0 ? '+' : (diff < 0 ? '-' : '');
+    final delta = diff == 0 ? '0' : '$sign${fmt(diff.abs())}';
+    final theme = Theme.of(context);
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(label, style: const TextStyle(fontWeight: FontWeight.w700)),
+          const SizedBox(height: 4),
+          Text(fmt(cur), style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w900)),
+          const SizedBox(height: 4),
+          Text('${tr('السابق', 'Previous')}: ${fmt(prev)} · ${tr('التغير', 'Change')}: $delta',
+              style: theme.textTheme.bodySmall),
         ]),
       ),
     );
