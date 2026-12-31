@@ -7,6 +7,7 @@ import 'core/cloud.dart';
 import 'sections/health_page.dart';
 import 'sections/home_page.dart';
 import 'sections/health_extra_page.dart';
+import 'sections/calculator_page.dart';
 import 'sections/study_page.dart';
 import 'sections/dashboards_page.dart';
 import 'sections/contacts_page.dart';
