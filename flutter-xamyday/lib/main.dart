@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import 'core/app_messenger.dart';
 import 'core/app_state.dart';
 import 'core/cloud.dart';
 import 'core/db.dart';
@@ -47,6 +48,7 @@ class XamydayApp extends StatelessWidget {
         final dark = appState.db['dark'] == true;
         return MaterialApp(
           title: 'xamyday',
+          scaffoldMessengerKey: appMessengerKey,
           debugShowCheckedModeBanner: false,
           theme: ThemeData(
             colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFF4F7CFF), brightness: Brightness.light),
@@ -270,15 +272,19 @@ class _ShellState extends State<Shell> {
         return const LabPlaceholderPage(
           titleAr: 'المختبر الكيميائي',
           titleEn: 'Chemical laboratory',
-          bodyAr: 'بيئة مختبرية كيميائية تفاعلية. هذا القسم قيد الإعداد ولم يُفعَّل بعد.',
-          bodyEn: 'Interactive chemical laboratory. This section is being prepared and is not active yet.',
+          headAr: 'بيئة مختبرية كيميائية تفاعلية',
+          headEn: 'Interactive chemical laboratory',
+          bodyAr: 'سيضم هذا القسم بيئة مختبرية تعليمية لاستكشاف العناصر الكيميائية واختبار خصائصها وتفاعلاتها بصورة تفاعلية.',
+          bodyEn: 'An educational laboratory environment for exploring chemical elements and testing their properties and reactions.',
         );
       case 'physics_space':
         return const LabPlaceholderPage(
           titleAr: 'الفيزياء والفضاء',
           titleEn: 'Physics & space',
-          bodyAr: 'عروض وتجارب فيزيائية وفضائية. هذا القسم قيد الإعداد ولم يُفعَّل بعد.',
-          bodyEn: 'Physics and space presentations. This section is being prepared and is not active yet.',
+          headAr: 'عروض وتجارب فيزيائية وفضائية',
+          headEn: 'Physics and space presentations',
+          bodyAr: 'سيقدم هذا القسم عروضاً وتجارب مرئية تفاعلية في الفيزياء والفضاء والظواهر الكونية.',
+          bodyEn: 'Visual interactive presentations and demonstrations about physics, space and cosmic phenomena.',
         );
       case 'water':
         return WaterPage(app: appState);

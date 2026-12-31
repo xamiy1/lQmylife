@@ -2,18 +2,29 @@ import 'package:flutter/material.dart';
 
 import '../core/i18n.dart';
 
-/// Visual placeholder for the web's "coming soon" study labs (study-chemistry-lab, study-physics-space).
-/// Not functional yet, same as the web cards.
+/// Placeholder for the web's "coming soon" study labs (study-chemistry-lab, study-physics-space).
+/// Same title, badge, heading, description and footer as the web cards. Not functional yet, like the web.
 class LabPlaceholderPage extends StatelessWidget {
-  const LabPlaceholderPage({super.key, required this.titleAr, required this.titleEn, required this.bodyAr, required this.bodyEn});
+  const LabPlaceholderPage({
+    super.key,
+    required this.titleAr,
+    required this.titleEn,
+    required this.headAr,
+    required this.headEn,
+    required this.bodyAr,
+    required this.bodyEn,
+  });
   final String titleAr;
   final String titleEn;
+  final String headAr;
+  final String headEn;
   final String bodyAr;
   final String bodyEn;
 
   @override
   Widget build(BuildContext context) {
     final ar = I18n.ar;
+    final muted = Theme.of(context).colorScheme.onSurfaceVariant;
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
@@ -25,9 +36,13 @@ class LabPlaceholderPage extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Chip(label: Text(ar ? 'قريبا' : 'Coming soon')),
+                Chip(label: Text(ar ? 'سيُضاف قريباً' : 'COMING SOON')),
+                const SizedBox(height: 8),
+                Text(ar ? headAr : headEn, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
                 const SizedBox(height: 8),
                 Text(ar ? bodyAr : bodyEn),
+                const SizedBox(height: 12),
+                Text(ar ? 'قيد التطوير' : 'In development', style: TextStyle(fontSize: 12, color: muted)),
               ],
             ),
           ),

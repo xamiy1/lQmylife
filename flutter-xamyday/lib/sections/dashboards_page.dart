@@ -5,7 +5,9 @@ import '../core/db.dart';
 import '../core/util.dart';
 import 'health_page.dart' show tr, healthDayKey, waterUnitText;
 import '../core/i18n.dart';
-import 'study_page.dart' show studyOf;
+import 'study_page.dart' show studyOf, studyDurationLabel;
+import 'tips_card.dart';
+import '../core/study_tips.dart';
 
 /// Health dashboard (web routes['health-dashboard']): water ring, six indicator tiles, weekly water bars.
 class HealthDashboardPage extends StatelessWidget {
@@ -224,14 +226,7 @@ class HealthDashboardPage extends StatelessWidget {
   }
 }
 
-String _durationLabel(int seconds) {
-  final h = seconds ~/ 3600, m = (seconds % 3600) ~/ 60;
-  if (h > 0) return '$h ${tr('س', 'h')} $m ${tr('د', 'm')}';
-  return '$m ${tr('دقيقة', 'min')}';
-}
-
-/// Study summary (web routes['study-dashboard']).
-/// The week is the last 7 days by end time, like the web app's weekStart.
+/// Study dashboard (web routes['study-dashboard']): progress hero, four metrics, five recent sessions, tips.
 class StudyDashboardPage extends StatelessWidget {
   const StudyDashboardPage({super.key, required this.app});
   final AppState app;
@@ -249,65 +244,142 @@ class StudyDashboardPage extends StatelessWidget {
     final today = todayKey();
     final weekStart = DateTime.now().millisecondsSinceEpoch - 7 * 86400000;
     final todaySec = sessions.where((x) => x['date'] == today).fold<int>(0, (a, x) => a + ((x['duration'] ?? 0) as num).toInt());
-    final weekSec = sessions.where((x) => ((x['endedAt'] ?? 0) as num) >= weekStart).fold<int>(0, (a, x) => a + ((x['duration'] ?? 0) as num).toInt());
+    final weekSessions = sessions.where((x) => ((x['endedAt'] ?? 0) as num) >= weekStart).toList();
+    final weekSec = weekSessions.fold<int>(0, (a, x) => a + ((x['duration'] ?? 0) as num).toInt());
     double? avg;
     if (grades.isNotEmpty) {
       avg = grades.fold<double>(0, (a, g) {
-        final t = ((g['total'] ?? 0) as num).toDouble();
-        return a + (t > 0 ? ((g['score'] ?? 0) as num).toDouble() / t * 100 : 0);
-      }) / grades.length;
+            final t = ((g['total'] ?? 0) as num).toDouble();
+            return a + (t > 0 ? ((g['score'] ?? 0) as num).toDouble() / t * 100 : 0);
+          }) /
+          grades.length;
     }
     final subjects = <String>{
       ...((s['subjects'] as List).map((e) => e.toString())),
       ...tasks.map((t) => (t['subject'] ?? '').toString()).where((x) => x.isNotEmpty),
     }.length;
+    final recent = sessions.take(5).toList();
+    final muted = Theme.of(context).colorScheme.onSurfaceVariant;
 
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
         Text(tr('لوحة الدراسة', 'Study dashboard'), style: Theme.of(context).textTheme.headlineSmall),
         const SizedBox(height: 12),
+        Container(
+          padding: const EdgeInsets.all(20),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(26),
+            gradient: const LinearGradient(colors: [Color(0xFF17243E), Color(0xFF263B60), Color(0xFF493A78)]),
+          ),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(tr('ملخص الأداء', 'PERFORMANCE OVERVIEW'), style: const TextStyle(fontSize: 10, letterSpacing: 1.5, color: Color(0xFFB8C9E9), fontWeight: FontWeight.w800)),
+            const SizedBox(height: 4),
+            Text(tr('تقدمك الدراسي', 'Your study progress'), style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: Colors.white)),
+            const SizedBox(height: 16),
+            Row(children: [
+              SizedBox(
+                width: 112,
+                height: 112,
+                child: Stack(alignment: Alignment.center, children: [
+                  CircularProgressIndicator(value: pct / 100, strokeWidth: 10, backgroundColor: Colors.white24, color: const Color(0xFFF6B84C)),
+                  Column(mainAxisSize: MainAxisSize.min, children: [
+                    Text('$pct%', style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w900, color: Colors.white)),
+                    Text(tr('إنجاز المهام', 'Tasks done'), style: const TextStyle(fontSize: 9, color: Color(0xFFC6D2E7))),
+                  ]),
+                ]),
+              ),
+              const SizedBox(width: 16),
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  RichText(
+                    text: TextSpan(children: [
+                      TextSpan(text: '$done', style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w900, color: Colors.white)),
+                      TextSpan(text: ' / $total', style: const TextStyle(fontSize: 14, color: Color(0xFFC6D2E7))),
+                    ]),
+                  ),
+                  Text(tr('مهمة مكتملة', 'completed tasks'), style: const TextStyle(fontSize: 11, color: Color(0xFFC6D2E7))),
+                  const SizedBox(height: 6),
+                  LinearProgressIndicator(value: pct / 100, color: const Color(0xFFF7C35B), backgroundColor: Colors.white24),
+                  const SizedBox(height: 4),
+                  Text(
+                    I18n.ar ? '$remaining مهام متبقية' : '$remaining tasks remaining',
+                    style: const TextStyle(fontSize: 11, color: Color(0xFFC6D2E7)),
+                  ),
+                ]),
+              ),
+            ]),
+            const Divider(color: Colors.white24),
+            Row(children: [
+              Expanded(child: _heroStat(tr('وقت اليوم', 'Today'), studyDurationLabel(todaySec))),
+              Expanded(child: _heroStat(tr('آخر 7 أيام', 'Last 7 days'), studyDurationLabel(weekSec))),
+              Expanded(child: _heroStat(tr('جلسات الأسبوع', 'Weekly sessions'), '${weekSessions.length}')),
+            ]),
+          ]),
+        ),
+        const SizedBox(height: 12),
+        GridView.count(
+          crossAxisCount: 2,
+          mainAxisSpacing: 10,
+          crossAxisSpacing: 10,
+          childAspectRatio: 2.2,
+          shrinkWrap: true,
+          physics: const NeverScrollableScrollPhysics(),
+          children: [
+            _metric(context, tr('المواد الدراسية', 'Subjects'), '$subjects'),
+            _metric(context, tr('الدرجات المسجلة', 'Saved grades'), '${grades.length}'),
+            _metric(context, tr('متوسط الدرجات', 'Grade average'), avg == null ? '—' : '${avg.toStringAsFixed(1)}%'),
+            _metric(context, tr('إجمالي الجلسات', 'All sessions'), '${sessions.length}'),
+          ],
+        ),
+        const SizedBox(height: 12),
         Card(
           child: Padding(
             padding: const EdgeInsets.all(14),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(tr('المهام', 'Tasks'), style: const TextStyle(fontWeight: FontWeight.w700)),
-              const SizedBox(height: 6),
-              Text('$done / $total · ${tr('المتبقي', 'remaining')}: $remaining · $pct%', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900)),
+              Row(children: [
+                Expanded(child: Text(tr('أحدث جلسات الدراسة', 'Recent study sessions'), style: const TextStyle(fontWeight: FontWeight.w800))),
+                Text('${recent.length}', style: TextStyle(fontSize: 11, color: muted)),
+              ]),
               const SizedBox(height: 8),
-              LinearProgressIndicator(value: pct / 100),
+              if (recent.isEmpty)
+                Text(tr('لا توجد جلسات مسجلة بعد.', 'No study sessions recorded yet.'), style: TextStyle(color: muted))
+              else
+                for (final x in recent)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 4),
+                    child: Row(children: [
+                      Expanded(child: Text(x['mode'] == 'countdown' ? tr('عد تنازلي', 'Countdown') : tr('عد تصاعدي', 'Count up'))),
+                      Text(studyDurationLabel(((x['duration'] ?? 0) as num)), style: const TextStyle(fontWeight: FontWeight.w800)),
+                      const SizedBox(width: 10),
+                      Text(formatDateTime(((x['endedAt'] ?? 0) as num).toInt()), style: TextStyle(fontSize: 11, color: muted)),
+                    ]),
+                  ),
             ]),
           ),
         ),
-        const SizedBox(height: 10),
-        Row(children: [
-          Expanded(child: _metric(context, tr('اليوم', 'Today'), _durationLabel(todaySec))),
-          const SizedBox(width: 10),
-          Expanded(child: _metric(context, tr('آخر 7 أيام', 'Last 7 days'), _durationLabel(weekSec))),
-        ]),
-        const SizedBox(height: 10),
-        Row(children: [
-          Expanded(child: _metric(context, tr('الجلسات', 'Sessions'), '${sessions.length}')),
-          const SizedBox(width: 10),
-          Expanded(child: _metric(context, tr('الدرجات', 'Grades'), '${grades.length}')),
-        ]),
-        const SizedBox(height: 10),
-        Row(children: [
-          Expanded(child: _metric(context, tr('متوسط الدرجات', 'Grade average'), avg == null ? '—' : '${avg.toStringAsFixed(1)}%')),
-          const SizedBox(width: 10),
-          Expanded(child: _metric(context, tr('المواد', 'Subjects'), '$subjects')),
-        ]),
+        const SizedBox(height: 12),
+        const TipsCard(ar: studySectionTipsAr, en: studySectionTipsEn),
       ],
     );
+  }
+
+  Widget _heroStat(String label, String value) {
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Text(label, style: const TextStyle(fontSize: 10, color: Color(0xFFC6D2E7))),
+      const SizedBox(height: 4),
+      Text(value, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: Colors.white)),
+    ]);
   }
 
   Widget _metric(BuildContext context, String label, String value) {
     return Card(
       child: Padding(
-        padding: const EdgeInsets.all(14),
-        child: Column(children: [
-          Text(value, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w900)),
+        padding: const EdgeInsets.all(12),
+        child: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text(label, style: Theme.of(context).textTheme.bodySmall),
+          const SizedBox(height: 4),
+          Text(value, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900)),
         ]),
       ),
     );
