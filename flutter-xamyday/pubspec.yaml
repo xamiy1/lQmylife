@@ -1,5 +1,5 @@
 name: xamyday
-description: xamyday - personal organizer (Dart port of the web app). Uses external packages only for PDF (generation and viewing), file access and the HTML preview WebView; no custom native channels.
+description: xamyday - personal organizer (Dart port of the web app). Uses external packages only for PDF (generation and viewing), file access and sharing and the HTML preview WebView; no custom native channels.
 publish_to: 'none'
 version: 1.0.0+1
 
@@ -12,6 +12,7 @@ dependencies:
   pdf: ^3.11.1
   pdfx: ^2.6.0
   printing: ^5.13.4
+  share_plus: ^10.1.4
   file_selector: ^1.0.3
   path_provider: ^2.1.4
   webview_flutter: ^4.10.0
