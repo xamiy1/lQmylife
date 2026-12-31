@@ -59,7 +59,7 @@ Sync: Firebase Auth and Firestore via REST (dart:io), same users/{uid} document 
 | notes | TODO |
 | pdf-library | TODO |
 | pdf-reader | TODO |
-| reports | TODO |
+| reports | PARTIAL |
 | settings | TODO |
 | study-chemistry-lab | TODO |
 | study-dashboard | TODO |
