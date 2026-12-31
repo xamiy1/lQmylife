@@ -26,9 +26,11 @@ Legend: DONE = ported with the same behavior as the web code I read; PARTIAL = l
 | health-weekly-plans | PARTIAL | 120 generated templates (same algorithm as the web), search, level and category filters, preview and add as an editable copy. TODO: plan customisation before adding |
 | health-exercise, health-weight | PARTIAL | today's exercise add/delete/search with the web's fixed seven types in a dropdown (same labels in both languages); weight add 20–300 kg, delete, last change, one-decimal display, recent trend chart (last 8 readings, web's scaling). TODO: none listed for these two pages |
 | health-water, health-sleep | PARTIAL | see page table above (routes water and sleep in main.dart). Water: the web has no seven-day water display (checked renderWater at 4816 and its overrides), so that item is not applicable. Sleep: the web's sleep page awards no points itself; its section points (getSectionPoints case 2, line 1171) are not yet computed in the Dart app |
-| study-dashboard | PARTIAL | tasks done/remaining/percent, today and last-7-days study time, sessions, grades count and average, subjects count. TODO: links to the other study pages |
-| study-timer, study-tasks, study-grades | PARTIAL | timer: count up or countdown (5–120 min), saves sessions of 5 s or more, today's total. Tasks: add with subject and due date, toggle, delete, search. Grades: save subject/exam/score/total, average. TODO: study dashboard, subject filter, grade calculator modes
-| study-chemistry-lab, study-physics-space | PARTIAL | placeholder pages with the web's 'coming soon' wording (قريبا). Not functional, as in the web |
+| study-dashboard | PARTIAL | web layout: progress hero (ring, done/total, remaining, today, last 7 days, weekly sessions), four metrics (subjects, saved grades, grade average, all sessions), five recent sessions, tips card (section 5). CI builds it; not yet run on a device. Web links to the other study pages: not copied (the drawer does that) |
+| study-timer | PARTIAL | countdown (number input 1–1440 min, presets 15/25/45/60) and count up; timer keeps running across pages (global controller); pause and finish save sessions of 5 s or more; 'Stop?' confirm when switching modes while running; rotating study tips every 15 s; shape choice (5 options, approximated with Flutter shapes). Alarm on finish is the system alert plus haptics. NOT ported: the web's custom alarm tones, running tick sounds and their settings (browser audio, excluded from the earlier settings scope). |
+| study-tasks | PARTIAL | search; filter dialog (status, priority, subject); add dialog with subject suggestions, due date picker, priority, customize section (estimate 1–1440, difficulty, type, notes, important); done toggle with completion time; edit (title, subject, due with format check); delete with confirm; subject list capped at 100. |
+| study-grades | PARTIAL | grade calculator with the web's three modes, tab labels and hints; records form (subject, exam, score, total; subject and exam required) and list with delete; new subjects added to the subject list. Web title shows the raw key 'grade_calculator' (missing translation); Dart shows 'حاسبة الدرجات' / 'Grade calculator' instead. |
+| study-chemistry-lab, study-physics-space | PARTIAL | placeholder pages with the web's titles, 'COMING SOON' badge, headings, descriptions and 'In development' footer. Not functional, as in the web |
 | calc | PARTIAL | + - * / and parentheses. TODO: history |
 | pdf-reader, pdf-library | TODO | |
 | html-playground, html-projects | PARTIAL | three-tab editor (HTML, CSS, JS) with auto-save, preview in a WebView (webview_flutter), save up to 50 projects, open, delete, delete all, new project, export to a standalone .html file, import an .html file (splits style and script, same rules as the web). Not ported: the fullscreen button (the web only shows a 'preview disabled' message), the tips card. |
@@ -66,11 +68,11 @@ Sync: Firebase Auth and Firestore via REST (dart:io), same users/{uid} document 
 | reports | PARTIAL |
 | settings | PARTIAL | see the table above |
 | study-chemistry-lab | PARTIAL |
-| study-dashboard | TODO |
-| study-grades | TODO |
+| study-dashboard | PARTIAL |
+| study-grades | PARTIAL |
 | study-physics-space | PARTIAL |
-| study-tasks | TODO |
-| study-timer | TODO |
+| study-tasks | PARTIAL |
+| study-timer | PARTIAL |
 | tasks | PARTIAL |
 
 ## JavaScript functions (239)
