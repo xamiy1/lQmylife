@@ -12,6 +12,8 @@ import 'sections/contacts_page.dart';
 import 'sections/reports_page.dart';
 import 'sections/fitlife_page.dart';
 import 'sections/exercise_library_page.dart';
+import 'sections/achievements_page.dart';
+import 'sections/labs_page.dart';
 import 'core/i18n.dart';
 import 'core/util.dart';
 import 'sections/common.dart';
@@ -205,7 +207,7 @@ class Shell extends StatefulWidget {
 class _ShellState extends State<Shell> {
   String _section = 'home';
 
-  static const List<String> _order = ['home', 'tasks', 'habits', 'notes', 'goals', 'health_dashboard', 'reports', 'fitlife', 'exercise_library', 'weekly_plans', 'water', 'sleep', 'exercise', 'weight', 'study_dashboard', 'study_tasks', 'study_timer', 'grades', 'calc', 'contacts', 'account', 'settings'];
+  static const List<String> _order = ['home', 'tasks', 'habits', 'notes', 'goals', 'health_dashboard', 'reports', 'fitlife', 'exercise_library', 'weekly_plans', 'water', 'sleep', 'exercise', 'weight', 'study_dashboard', 'study_tasks', 'study_timer', 'grades', 'calc', 'contacts', 'achievements', 'chemistry_lab', 'physics_space', 'account', 'settings'];
 
   String _title() => I18n.t(_section);
 
@@ -245,6 +247,22 @@ class _ShellState extends State<Shell> {
         return const ExerciseLibraryPage();
       case 'weekly_plans':
         return WeeklyPlansPage(app: appState);
+      case 'achievements':
+        return AchievementsPage(app: appState);
+      case 'chemistry_lab':
+        return const LabPlaceholderPage(
+          titleAr: 'المختبر الكيميائي',
+          titleEn: 'Chemical laboratory',
+          bodyAr: 'بيئة مختبرية كيميائية تفاعلية. هذا القسم قيد الإعداد ولم يُفعَّل بعد.',
+          bodyEn: 'Interactive chemical laboratory. This section is being prepared and is not active yet.',
+        );
+      case 'physics_space':
+        return const LabPlaceholderPage(
+          titleAr: 'الفيزياء والفضاء',
+          titleEn: 'Physics & space',
+          bodyAr: 'عروض وتجارب فيزيائية وفضائية. هذا القسم قيد الإعداد ولم يُفعَّل بعد.',
+          bodyEn: 'Physics and space presentations. This section is being prepared and is not active yet.',
+        );
       case 'water':
         return WaterPage(app: appState);
       case 'sleep':
@@ -329,6 +347,12 @@ class _ShellState extends State<Shell> {
         return Icons.menu_book_outlined;
       case 'weekly_plans':
         return Icons.calendar_view_week_outlined;
+      case 'achievements':
+        return Icons.emoji_events_outlined;
+      case 'chemistry_lab':
+        return Icons.science_outlined;
+      case 'physics_space':
+        return Icons.rocket_launch_outlined;
       case 'water':
         return Icons.water_drop_outlined;
       case 'sleep':

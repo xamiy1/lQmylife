@@ -9,11 +9,11 @@ Legend: DONE = ported with the same behavior as the web code I read; PARTIAL = l
 
 | page id | status | notes |
 |---|---|---|
-| tasks | PARTIAL | priority filter, add with date/time, toggle, delete, search, due status, completion time. TODO: achievements panel and achievement toasts, per-minute due-state refresh |
+| tasks | PARTIAL | priority filter, add with date/time, toggle, delete, search, due status, completion time. Completing a task records the day and unlocks badges (recordTaskAchievement) with a toast. TODO: per-minute due-state refresh, life-completion dialog (web life list page, not ported) |
 | habits | DONE | add, toggle, streak rule (yesterday +1, else 1), delete, search |
 | notes | DONE | add, delete with confirm, search |
-| goals | PARTIAL | add, +10%/-10%, delete, search. TODO: goal achievements (recordGoalAchievement) |
-| water | PARTIAL | intake add (ml or L), daily goal 250–10000 ml with 24h lock after save, ml/L display, last-7-day water is not shown. TODO: extra-reward units every 500 ml above goal, completion choice (50/20 points), wallet claims (mlRewardClaims) |
+| goals | PARTIAL | add, +10%/-10%, delete, search. Reaching 100% records the goal and unlocks badges (recordGoalAchievement). TODO: life-completion dialog (web life list page, not ported) |
+| water | PARTIAL | intake add (ml or L), today's log with delete, daily goal 250–10000 ml with 24h lock, extra-reward units (10 pts per full 500 ml above goal), completion dialog (achievement 50 pts or normal 20 pts), reversal on delete, rollback if the points update fails. Points use the wallet in lib/core/rewards.dart. TODO: last-7-day water display |
 | sleep | PARTIAL | today's hours (0.5–24), 7-day bar chart and recorded average, sleep target 4–12 (default 8). TODO: sleep reward points if any |
 | home | PARTIAL | 4 of 7 cards (tasks, habits, notes, goals). TODO: health cards (water, sleep), study, reports, project lab cards, progress panel |
 | account | PARTIAL | display name, reset data, logout. TODO: profile fields (job, education, bio), password reset screen, local profile switch, usage stats |
@@ -27,14 +27,14 @@ Legend: DONE = ported with the same behavior as the web code I read; PARTIAL = l
 | health-water, health-sleep | PARTIAL | see page table above (routes water and sleep in main.dart) |
 | study-dashboard | PARTIAL | tasks done/remaining/percent, today and last-7-days study time, sessions, grades count and average, subjects count. TODO: links to the other study pages |
 | study-timer, study-tasks, study-grades | PARTIAL | timer: count up or countdown (5–120 min), saves sessions of 5 s or more, today's total. Tasks: add with subject and due date, toggle, delete, search. Grades: save subject/exam/score/total, average. TODO: study dashboard, subject filter, grade calculator modes
-| study-chemistry-lab, study-physics-space | TODO | |
+| study-chemistry-lab, study-physics-space | PARTIAL | placeholder pages with the web's 'coming soon' wording (قريبا). Not functional, as in the web |
 | calc | PARTIAL | + - * / and parentheses. TODO: history |
 | pdf-reader, pdf-library | TODO | |
 | html-playground, html-projects | TODO | |
 | reports | PARTIAL | 7 days, 30 days, all. Tasks, habits, water (ml), sleep average, exercise minutes, task completion rate, comparison with the previous period of the same length, activity bars. TODO: custom date range, usage time and quality profile (browser-local in the web app) |
 | contact-vault | PARTIAL | signed-in only. Add, edit, delete, search, stored in users/{uid}/contactVault. TODO: vCard/CSV import and export, device contact picker |
 | media | TODO | |
-| achievements / levels | TODO | ACHIEVEMENTS list (6 badges) and levels |
+| achievements / levels | PARTIAL | 6 badges (same thresholds as the web), streak, level (threshold round(1000·1.2^(n-1)), max 20), points balance, achievement book (life achievements from water and life helper). TODO: web life list page (completeLife dialog) |
 | auth: Google login, guest profile picker | TODO | email/password and guest are done |
 | ads | REMOVED | decision: no ads in the Flutter version |
 
@@ -45,7 +45,7 @@ Sync: Firebase Auth and Firestore via REST (dart:io), same users/{uid} document 
 |---|---|
 | calc | TODO |
 | contact-vault | PARTIAL |
-| goals | TODO |
+| goals | PARTIAL |
 | habits | TODO |
 | health-dashboard | TODO |
 | health-exdb | TODO |
@@ -63,13 +63,13 @@ Sync: Firebase Auth and Firestore via REST (dart:io), same users/{uid} document 
 | pdf-reader | TODO |
 | reports | PARTIAL |
 | settings | TODO |
-| study-chemistry-lab | TODO |
+| study-chemistry-lab | PARTIAL |
 | study-dashboard | TODO |
 | study-grades | TODO |
-| study-physics-space | TODO |
+| study-physics-space | PARTIAL |
 | study-tasks | TODO |
 | study-timer | TODO |
-| tasks | TODO |
+| tasks | PARTIAL |
 
 ## JavaScript functions (239)
 | line | function | status |
@@ -142,11 +142,11 @@ Sync: Firebase Auth and Firestore via REST (dart:io), same users/{uid} document 
 | 1713 | copyToClipboard | TODO |
 | 1714 | fallbackCopy | TODO |
 | 1715 | shareApp | TODO |
-| 1780 | achievementState | TODO |
-| 1790 | recordTaskAchievement | TODO |
-| 1791 | recordGoalAchievement | TODO |
+| 1780 | achievementState | PARTIAL |
+| 1790 | recordTaskAchievement | PARTIAL |
+| 1791 | recordGoalAchievement | PARTIAL |
 | 1795 | achievementCopy | TODO |
-| 1796 | checkAchievementUnlocks | TODO |
+| 1796 | checkAchievementUnlocks | PARTIAL |
 | 1797 | achievementsHTML | TODO |
 | 1802 | formatTaskDuration | TODO |
 | 1823 | getPriorityMeta | TODO |
@@ -286,8 +286,8 @@ Sync: Firebase Auth and Firestore via REST (dart:io), same users/{uid} document 
 | 4568 | start | TODO |
 | 4585 | ensureLife | TODO |
 | 4586 | lifeModal | TODO |
-| 4587 | normalPoints | TODO |
-| 4588 | addLifeAchievement | TODO |
+| 4587 | normalPoints | PARTIAL |
+| 4588 | addLifeAchievement | PARTIAL |
 | 4589 | completeLife | TODO |
 | 4590 | toolbar | TODO |
 | 4591 | periodFilter | TODO |
@@ -298,15 +298,15 @@ Sync: Firebase Auth and Firestore via REST (dart:io), same users/{uid} document 
 | 4660 | installLifeSettings | TODO |
 | 4744 | dayStart | TODO |
 | 4745 | dayKey | TODO |
-| 4746 | waterUnit | TODO |
+| 4746 | waterUnit | PARTIAL |
 | 4747 | rec | TODO |
-| 4748 | reward | TODO |
+| 4748 | reward | PARTIAL |
 | 4749 | saveHealth | TODO |
 | 4750 | dialog | TODO |
-| 4751 | waterRewardExtra | TODO |
-| 4752 | askWaterCompletion | TODO |
-| 4753 | reverseWaterRewardClaims | TODO |
-| 4816 | renderWater | TODO |
+| 4751 | waterRewardExtra | PARTIAL |
+| 4752 | askWaterCompletion | PARTIAL |
+| 4753 | reverseWaterRewardClaims | PARTIAL |
+| 4816 | renderWater | PARTIAL |
 | 4906 | draw | TODO |
 | 4908 | planTemplates | TODO |
 | 4909 | draw | TODO |

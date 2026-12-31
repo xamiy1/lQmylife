@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
 
+import '../core/achievements.dart';
+import '../core/life.dart';
+
 import '../core/app_state.dart';
 import '../core/db.dart';
 import '../core/i18n.dart';
@@ -75,13 +78,18 @@ class _TasksPageState extends State<TasksPage> {
 
   void _toggle(Map<String, dynamic> task) {
     task['done'] = !(task['done'] == true);
+    var badges = <Badge>[];
     if (task['done'] == true) {
       task['completedAt'] = DateTime.now().millisecondsSinceEpoch;
+      badges = recordTaskDone(widget.app.db); // web recordTaskAchievement()
     } else {
       task.remove('completedAt');
     }
     widget.app.save();
     setState(() {});
+    for (final b in badges) {
+      _toast(achievementNoticeText(b));
+    }
   }
 
   Future<void> _delete(Map<String, dynamic> task) async {

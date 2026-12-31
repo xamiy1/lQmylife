@@ -1,7 +1,11 @@
+import 'dart:math';
+
 import 'package:flutter/material.dart';
 
 import '../core/app_state.dart';
 import '../core/i18n.dart';
+import '../core/life.dart';
+import '../core/rewards.dart';
 import '../core/util.dart';
 import 'common.dart';
 
@@ -53,34 +57,179 @@ class WaterPage extends StatefulWidget {
 class _WaterPageState extends State<WaterPage> {
   final TextEditingController _amount = TextEditingController();
   late String _entryUnit = _prefUnit();
+  bool _busy = false;
 
   String _prefUnit() => ((widget.app.db['preferences'] as Map)['healthWaterUnit'] ?? 'ml').toString();
 
   Map<String, dynamic> get _db => widget.app.db;
 
-  /// Stored record for today: the same object is kept in waterDaily so edits persist.
-  Map _today() {
-    return _waterRecord(_db, healthDayKey(_db));
-  }
-
   int get _goal => ((_db['waterGoalMl'] ?? 2000) as num).toInt();
   int get _lockedAt => ((_db['waterGoalLockedAt'] ?? 0) as num).toInt();
   bool get _locked => DateTime.now().millisecondsSinceEpoch - _lockedAt < _dayMs;
 
-  void _add() {
+  static String _hm(DateTime d) => '${d.hour.toString().padLeft(2, '0')}:${d.minute.toString().padLeft(2, '0')}';
+
+  /// Web waterRewardExtra(): 10 points per full 500 ml above goal, one claim per unit.
+  Future<int> _rewardExtra(String key) async {
+    final r = _waterRecord(_db, key);
+    final units = max(0, ((r['intakeMl'] as num).toInt()) - _goal) ~/ 500;
+    var done = ((r['extraRewardedUnits'] ?? 0) as num).toInt();
+    for (var i = done + 1; i <= units; i++) {
+      final res = await Rewards.add(widget.app, 10, 'health-water-extra-500ml', claimId: 'health_water_extra_${key}_$i');
+      if (res.added > 0 || res.duplicate) {
+        done = i;
+        r['extraRewardedUnits'] = i;
+      } else {
+        break;
+      }
+    }
+    return done;
+  }
+
+  /// Web askWaterCompletion(): asks once per day when the goal is reached.
+  Future<void> _askCompletion(String key) async {
+    final r = _waterRecord(_db, key);
+    if (((r['intakeMl'] as num).toInt()) < _goal || r['completionChoice'] != null) return;
+    final choice = await _chooseCompletion();
+    if (choice == null) return;
+    r['completionChoice'] = choice;
+    r['completedAt'] = DateTime.now().millisecondsSinceEpoch;
+    final id = 'health_water_goal_$key';
+    if (choice == 'achievement') {
+      final list = lifeList(_db);
+      if (!list.any((x) => x['sourceId'] == id)) {
+        (_db['lifeAchievements'] as List).insert(0, {
+          'id': uid(),
+          'sourceType': 'health-water',
+          'sourceId': id,
+          'title': tr('تحقيق هدف الماء اليومي', 'Daily water goal achieved'),
+          'completedAt': DateTime.now().millisecondsSinceEpoch,
+          'points': 50,
+        });
+      }
+      await Rewards.add(widget.app, 50, 'health-water-achievement', claimId: id);
+    } else {
+      await Rewards.add(widget.app, 20, 'health-water-normal', claimId: '${id}_normal');
+    }
+    widget.app.save();
+  }
+
+  Future<String?> _chooseCompletion() {
+    var choice = 'achievement';
+    return showDialog<String>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setD) => AlertDialog(
+          title: Text(tr('اكتمل هدف الماء اليومي', 'Daily water goal completed')),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(tr('اختر طريقة تسجيل إكمال الهدف.', 'Choose how to record today’s goal.')),
+              const SizedBox(height: 6),
+              Text(tr('إنجاز: 50 نقطة', 'Achievement: 50 points')),
+              Text(tr('عادي: 20 نقطة', 'Normal: 20 points')),
+              const SizedBox(height: 8),
+              for (final opt in const ['achievement', 'normal'])
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  onTap: () => setD(() => choice = opt),
+                  leading: Icon(choice == opt ? Icons.radio_button_checked : Icons.radio_button_unchecked),
+                  title: Text(opt == 'achievement'
+                      ? tr('تحويل إلى إنجاز', 'Convert to achievement')
+                      : tr('إكمال عادي', 'Normal completion')),
+                ),
+            ],
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx), child: Text(I18n.t('cancel'))),
+            FilledButton(onPressed: () => Navigator.pop(ctx, choice), child: Text(I18n.t('save'))),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Future<void> _add() async {
+    if (_busy) return;
     final amount = double.tryParse(_amount.text.trim().replaceAll(',', '.'));
     if (amount == null || amount <= 0) return showToast(context, tr('أدخل كمية صحيحة', 'Enter a valid amount'));
     final ml = (amount * (_entryUnit == 'l' ? 1000 : 1)).round();
     if (ml <= 0 || ml > 10000) {
       return showToast(context, tr('الكمية يجب أن تكون بين 1 و10000 مل', 'Amount must be between 1 and 10000 ml'));
     }
-    final r = _today();
-    r['intakeMl'] = (r['intakeMl'] as num) + ml;
-    (r['logs'] as List).add({'ml': ml, 'at': DateTime.now().millisecondsSinceEpoch});
-    _amount.clear();
-    widget.app.save();
-    setState(() {});
-    // Points rewards (addXP / Firestore wallet) are not ported yet; see docs/port-inventory.md.
+    final key = healthDayKey(_db);
+    final r = _waterRecord(_db, key);
+    final logs = r['logs'] as List;
+    final entry = {'ml': ml, 'at': DateTime.now().millisecondsSinceEpoch};
+    setState(() => _busy = true);
+    r['intakeMl'] = (r['intakeMl'] as num).toInt() + ml;
+    logs.add(entry);
+    try {
+      await _rewardExtra(key);
+      widget.app.save();
+      _amount.clear();
+      await _askCompletion(key);
+    } catch (_) {
+      // Roll back the entry so the log and the points stay in step.
+      logs.remove(entry);
+      r['intakeMl'] = logs.fold<int>(0, (s, e) => s + ((e as Map)['ml'] as num).toInt());
+      if (mounted) showToast(context, tr('تعذر تحديث مكافآت الماء. حاول مرة أخرى.', 'Could not update water rewards. Please try again.'));
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  /// Web delete handler: reverses the claims for units no longer reached and the goal claim
+  /// when intake drops below goal. The entry is removed only if the reversal succeeds.
+  Future<void> _deleteEntry(String key, int index) async {
+    final r = _waterRecord(_db, key);
+    final logs = r['logs'] as List;
+    if (index < 0 || index >= logs.length || _busy) return;
+    final entry = logs[index] as Map;
+    final entryMl = ((entry['ml'] ?? 0) as num).toInt();
+    final ok = await confirmDialog(
+      context,
+      tr('حذف تسجيل الماء', 'Delete water entry'),
+      tr('هل تريد حذف تسجيل ${waterUnitText(entryMl, _prefUnit())}؟ سيتم خصم النقاط التي مُنحت بسببه إن وُجدت.',
+          'Delete this ${waterUnitText(entryMl, _prefUnit())} entry? Any points awarded for it will be deducted.'),
+    );
+    if (!ok || !mounted) return;
+    final goal = _goal;
+    final previousUnits = ((r['extraRewardedUnits'] ?? 0) as num).toInt();
+    final previousChoice = r['completionChoice'] as String?;
+    final nextIntake = max(0, ((r['intakeMl'] as num).toInt()) - entryMl);
+    final currentUnits = max(0, nextIntake - goal) ~/ 500;
+    final goalId = 'health_water_goal_$key';
+    final claims = <String>[
+      for (var u = currentUnits + 1; u <= previousUnits; u++) 'health_water_extra_${key}_$u',
+      if (nextIntake < goal && previousChoice != null) goalId + (previousChoice == 'normal' ? '_normal' : ''),
+    ];
+    setState(() => _busy = true);
+    try {
+      final refunded = await Rewards.reverse(widget.app, claims);
+      logs.removeAt(index);
+      r['intakeMl'] = logs.fold<int>(0, (s, e) => s + ((e as Map)['ml'] as num).toInt());
+      r['extraRewardedUnits'] = min(previousUnits, currentUnits);
+      if (((r['intakeMl'] as num).toInt()) < goal && previousChoice != null) {
+        _db['lifeAchievements'] = lifeList(_db).where((a) => a['sourceId'] != goalId).toList();
+        r['completionChoice'] = null;
+        r['completedAt'] = null;
+      }
+      widget.app.save();
+      if (mounted) {
+        showToast(context, refunded > 0
+            ? tr('تم حذف التسجيل وخصم $refunded نقطة', 'Entry deleted and $refunded points deducted')
+            : tr('تم حذف تسجيل الماء', 'Water entry deleted'));
+      }
+    } catch (_) {
+      if (mounted) {
+        showToast(context, tr('تعذر حذف التسجيل أو تحديث النقاط. لم يتم حذف التسجيل. حاول مرة أخرى.',
+            'Could not update points. The entry was not deleted. Please try again.'));
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
   }
 
   Future<void> _editGoal() async {
@@ -129,13 +278,16 @@ class _WaterPageState extends State<WaterPage> {
 
   @override
   Widget build(BuildContext context) {
-    final r = _today();
+    final key = healthDayKey(_db);
+    final r = _waterRecord(_db, key);
     final intake = (r['intakeMl'] as num).toDouble();
     final unit = _prefUnit();
     final goal = _goal.toDouble();
     final remaining = (goal - intake).clamp(0, double.infinity).toDouble();
+    final extra = max(0, intake - goal);
     final pct = (intake / goal * 100).clamp(0, 100).round();
     final unlockAt = DateTime.fromMillisecondsSinceEpoch(_lockedAt + _dayMs);
+    final logs = r['logs'] as List;
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
@@ -187,7 +339,7 @@ class _WaterPageState extends State<WaterPage> {
                   ],
                 ),
                 const SizedBox(height: 8),
-                FilledButton(onPressed: _add, child: Text(tr('تسجيل الكمية', 'Add amount'))),
+                FilledButton(onPressed: _busy ? null : _add, child: Text(tr('تسجيل الكمية', 'Add amount'))),
               ],
             ),
           ),
@@ -212,8 +364,58 @@ class _WaterPageState extends State<WaterPage> {
                 Text(waterUnitText(goal, unit), style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800)),
                 const SizedBox(height: 6),
                 Text(_locked
-                    ? '${tr('يمكن تعديل الهدف بعد: ', 'Goal can be changed after: ')}${unlockAt.day}/${unlockAt.month}/${unlockAt.year} ${unlockAt.hour.toString().padLeft(2, '0')}:${unlockAt.minute.toString().padLeft(2, '0')}'
+                    ? '${tr('يمكن تعديل الهدف بعد: ', 'Goal can be changed after: ')}${unlockAt.day}/${unlockAt.month}/${unlockAt.year} ${_hm(unlockAt)}'
                     : tr('بعد حفظ الهدف يُقفل لمدة 24 ساعة.', 'After saving, the goal is locked for 24 hours.')),
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(height: 12),
+        Card(
+          child: Padding(
+            padding: const EdgeInsets.all(14),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(tr('الماء الإضافي بعد الهدف', 'Extra water after goal'), style: const TextStyle(fontWeight: FontWeight.w800)),
+                const SizedBox(height: 6),
+                Text('${waterUnitText(extra, unit)} · ${tr('كل 500 مل تمنح 10 نقاط', 'Every extra 500 ml earns 10 points')}'),
+                const SizedBox(height: 4),
+                Text('${tr('وحدات المكافأة المحتسبة', 'Rewarded 500 ml units')}: ${r['extraRewardedUnits'] ?? 0}',
+                    style: const TextStyle(fontSize: 12)),
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(height: 12),
+        Card(
+          child: Padding(
+            padding: const EdgeInsets.all(14),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Expanded(child: Text(tr('سجل اليوم', 'Today log'), style: const TextStyle(fontWeight: FontWeight.w800))),
+                    Text('${logs.length} ${tr('تسجيلات', 'entries')}', style: const TextStyle(fontSize: 12)),
+                  ],
+                ),
+                if (logs.isEmpty)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 8),
+                    child: Text(tr('لا توجد تسجيلات بعد', 'No entries yet')),
+                  ),
+                for (var i = logs.length - 1; i >= 0; i--)
+                  ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: Text(waterUnitText(((logs[i] as Map)['ml'] as num), unit),
+                        style: const TextStyle(fontWeight: FontWeight.w700)),
+                    subtitle: Text(_hm(DateTime.fromMillisecondsSinceEpoch(((logs[i] as Map)['at'] as num).toInt()))),
+                    trailing: TextButton(
+                      onPressed: _busy ? null : () => _deleteEntry(key, i),
+                      child: Text('✕ ${tr('حذف', 'Delete')}'),
+                    ),
+                  ),
               ],
             ),
           ),
