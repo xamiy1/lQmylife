@@ -34,6 +34,7 @@ class TasksPage extends StatefulWidget {
 }
 
 class _TasksPageState extends State<TasksPage> {
+  String _period = 'all';
   final TextEditingController _title = TextEditingController();
   final TextEditingController _search = TextEditingController();
   String _filter = 'all';
@@ -115,7 +116,9 @@ class _TasksPageState extends State<TasksPage> {
   @override
   Widget build(BuildContext context) {
     final ar = I18n.ar;
-    var items = filterList(_tasks, _search.text, ['title']);
+    var items = filterList(_tasks, _search.text, ['title'])
+        .where((x) => inLifePeriod(x['createdAt'] ?? x['created'], _period))
+        .toList();
     if (_filter != 'all') items = items.where((t) => t['priority'] == _filter).toList();
     final now = DateTime.now().millisecondsSinceEpoch;
 
@@ -125,6 +128,8 @@ class _TasksPageState extends State<TasksPage> {
         Text(I18n.t('tasks'), style: Theme.of(context).textTheme.headlineSmall),
         const SizedBox(height: 12),
         SearchField(onChanged: (_) => setState(() {})),
+        const SizedBox(height: 6),
+        LifePeriodPicker(value: _period, onChanged: (v) => setState(() => _period = v)),
         const SizedBox(height: 12),
         Text(I18n.t('priority_filter')),
         const SizedBox(height: 6),

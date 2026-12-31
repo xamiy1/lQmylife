@@ -99,3 +99,36 @@ Future<bool?> _askChoice(BuildContext context, AppState app, String type, Map<St
     },
   );
 }
+
+/// Web periodFilter(): all, today (24 h), this week (7 days), this month (30 days) by creation time.
+bool inLifePeriod(Object? createdMs, String period) {
+  const spans = {'today': 86400000, 'week': 604800000, 'month': 2592000000};
+  final span = spans[period];
+  if (span == null) return true;
+  final ts = createdMs is num ? createdMs.toInt() : 0;
+  return DateTime.now().millisecondsSinceEpoch - ts <= span;
+}
+
+/// Period dropdown shown next to the search field in the life list pages.
+class LifePeriodPicker extends StatelessWidget {
+  const LifePeriodPicker({super.key, required this.value, required this.onChanged});
+  final String value;
+  final ValueChanged<String> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    return Align(
+      alignment: AlignmentDirectional.centerEnd,
+      child: DropdownButton<String>(
+        value: value,
+        items: [
+          DropdownMenuItem(value: 'all', child: Text(I18n.t('life_period_all'))),
+          DropdownMenuItem(value: 'today', child: Text(I18n.t('life_period_today'))),
+          DropdownMenuItem(value: 'week', child: Text(I18n.t('life_period_week'))),
+          DropdownMenuItem(value: 'month', child: Text(I18n.t('life_period_month'))),
+        ],
+        onChanged: (v) => onChanged(v ?? 'all'),
+      ),
+    );
+  }
+}

@@ -19,6 +19,7 @@ class GoalsPage extends StatefulWidget {
 }
 
 class _GoalsPageState extends State<GoalsPage> {
+  String _period = 'all';
   final TextEditingController _title = TextEditingController();
   String _query = '';
 
@@ -74,13 +75,17 @@ class _GoalsPageState extends State<GoalsPage> {
 
   @override
   Widget build(BuildContext context) {
-    final items = filterList(listOf(widget.app.db, 'goals'), _query, ['title']);
+    final items = filterList(listOf(widget.app.db, 'goals'), _query, ['title'])
+        .where((x) => inLifePeriod(x['created'], _period))
+        .toList();
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
         Text(I18n.t('goals'), style: Theme.of(context).textTheme.headlineSmall),
         const SizedBox(height: 12),
         SearchField(onChanged: (v) => setState(() => _query = v)),
+        const SizedBox(height: 6),
+        LifePeriodPicker(value: _period, onChanged: (v) => setState(() => _period = v)),
         const SizedBox(height: 12),
         Card(
           child: Padding(

@@ -5,6 +5,7 @@ import '../core/db.dart';
 import '../core/i18n.dart';
 import '../core/util.dart';
 import 'common.dart';
+import 'life_completion.dart';
 
 class NotesPage extends StatefulWidget {
   const NotesPage({super.key, required this.app});
@@ -15,6 +16,7 @@ class NotesPage extends StatefulWidget {
 }
 
 class _NotesPageState extends State<NotesPage> {
+  String _period = 'all';
   final TextEditingController _body = TextEditingController();
   String _query = '';
 
@@ -42,13 +44,17 @@ class _NotesPageState extends State<NotesPage> {
 
   @override
   Widget build(BuildContext context) {
-    final items = filterList(listOf(widget.app.db, 'notes'), _query, ['body']);
+    final items = filterList(listOf(widget.app.db, 'notes'), _query, ['body'])
+        .where((x) => inLifePeriod(x['created'], _period))
+        .toList();
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
         Text(I18n.t('notes'), style: Theme.of(context).textTheme.headlineSmall),
         const SizedBox(height: 12),
         SearchField(onChanged: (v) => setState(() => _query = v)),
+        const SizedBox(height: 6),
+        LifePeriodPicker(value: _period, onChanged: (v) => setState(() => _period = v)),
         const SizedBox(height: 12),
         Card(
           child: Padding(

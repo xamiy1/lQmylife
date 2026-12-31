@@ -18,6 +18,7 @@ class HabitsPage extends StatefulWidget {
 }
 
 class _HabitsPageState extends State<HabitsPage> {
+  String _period = 'all';
   final TextEditingController _name = TextEditingController();
   final TextEditingController _search = TextEditingController();
 
@@ -81,13 +82,17 @@ class _HabitsPageState extends State<HabitsPage> {
 
   @override
   Widget build(BuildContext context) {
-    final items = filterList(listOf(widget.app.db, 'habits'), _search.text, ['name']);
+    final items = filterList(listOf(widget.app.db, 'habits'), _search.text, ['name'])
+        .where((x) => inLifePeriod(x['created'], _period))
+        .toList();
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
         Text(I18n.t('habits'), style: Theme.of(context).textTheme.headlineSmall),
         const SizedBox(height: 12),
         SearchField(onChanged: (_) => setState(() {})),
+        const SizedBox(height: 6),
+        LifePeriodPicker(value: _period, onChanged: (v) => setState(() => _period = v)),
         const SizedBox(height: 12),
         Card(
           child: Padding(
