@@ -39,7 +39,9 @@ class _WeightPageState extends State<WeightPage> {
     setState(() {});
   }
 
-  void _delete(Map<String, dynamic> w) {
+  Future<void> _delete(Map<String, dynamic> w) async {
+    final ok = await confirmDialog(context, tr('حذف', 'Delete'), tr('هل تريد حذف قياس الوزن؟', 'Delete this weight measurement?'));
+    if (!ok || !mounted) return;
     (widget.app.db['weights'] as List).removeWhere((x) => x is Map && x['id'] == w['id']);
     widget.app.save();
     setState(() {});
@@ -50,25 +52,44 @@ class _WeightPageState extends State<WeightPage> {
     final items = _all;
     final last = items.isNotEmpty ? items.first : null;
     final prev = items.length > 1 ? items[1] : null;
-    String diff = '';
+    // Web: change = round(last - prev, 1); shown as "+x" when positive, "—" when no previous reading.
+    String diffText = '—';
     if (last != null && prev != null) {
-      final d = ((last['kg'] as num) - (prev['kg'] as num)).toDouble();
-      diff = '${d >= 0 ? '+' : ''}${d.toStringAsFixed(1)} ${tr('كغ', 'kg')}';
+      final r = double.parse(((last['kg'] as num) - (prev['kg'] as num)).toStringAsFixed(1));
+      final num shown = r == r.roundToDouble() ? r.toInt() : r;
+      diffText = '${r > 0 ? '+' : ''}$shown ${tr('كغ', 'kg')}';
     }
+    final theme = Theme.of(context);
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
-        Text(tr('الوزن', 'Weight'), style: Theme.of(context).textTheme.headlineSmall),
+        Text(tr('الوزن', 'Weight'), style: theme.textTheme.headlineSmall),
         const SizedBox(height: 12),
-        Card(
-          child: Padding(
-            padding: const EdgeInsets.all(16),
-            child: Column(children: [
-              Text(last == null ? '—' : '${(last['kg'] as num).toStringAsFixed(1)} ${tr('كغ', 'kg')}', style: const TextStyle(fontSize: 30, fontWeight: FontWeight.w900)),
-              Text(diff.isEmpty ? tr('آخر قراءة', 'Last reading') : '${tr('التغيير', 'Change')}: $diff'),
-            ]),
+        Row(children: [
+          Expanded(
+            child: Card(
+              child: Padding(
+                padding: const EdgeInsets.all(14),
+                child: Column(children: [
+                  Text(last == null ? '—' : '${(last['kg'] as num).toStringAsFixed(1)} ${tr('كغ', 'kg')}',
+                      style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w900)),
+                  Text(tr('آخر قياس', 'Latest'), style: theme.textTheme.bodySmall),
+                ]),
+              ),
+            ),
           ),
-        ),
+          Expanded(
+            child: Card(
+              child: Padding(
+                padding: const EdgeInsets.all(14),
+                child: Column(children: [
+                  Text(diffText, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w900)),
+                  Text(tr('التغير عن القياس السابق', 'Change vs previous'), style: theme.textTheme.bodySmall),
+                ]),
+              ),
+            ),
+          ),
+        ]),
         const SizedBox(height: 12),
         Card(
           child: Padding(
@@ -111,8 +132,8 @@ class _WeightPageState extends State<WeightPage> {
             Card(
               child: ListTile(
                 title: Text('${(w['kg'] as num).toStringAsFixed(1)} ${tr('كغ', 'kg')}'),
-                subtitle: Text(formatDateTime((w['created'] as num).toInt()) + ((w['note'] ?? '').toString().isEmpty ? '' : ' • ${w['note']}')),
-                trailing: IconButton(icon: const Icon(Icons.close), onPressed: () => _delete(w)),
+                subtitle: Text(formatDateTime((w['created'] as num).toInt()) + ((w['note'] ?? '').toString().isEmpty ? '' : ' · ${w['note']}')),
+                trailing: IconButton(icon: const Icon(Icons.close), onPressed: () => _delete(w), tooltip: tr('حذف', 'Delete')),
               ),
             ),
       ],

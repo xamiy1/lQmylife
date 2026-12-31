@@ -20,12 +20,12 @@ Legend: DONE = ported with the same behavior as the web code I read; PARTIAL = l
 | settings | PARTIAL | language, dark mode, general (country, region, health day start, water unit), completion behaviour (lifeCompletionMode, lifeNormalPoints), levels and points summary, backup export and import in the web's mylife-backup format (schemaVersion 1, 25 MB limit, pre-restore copy, auth kept). Sounds, animations and quality profile are browser-only and excluded. TODO: CI verification of the file_selector and path_provider backup flow on device |
 | life-organizing | PARTIAL | overview from the web's final routes['life-organizing'] (life-app/index.html 4632): task progress, six stats, task status, top 3 upcoming dated tasks, top 3 recent notes. Web's high-priority count is always 0 because PRIORITY_KEYS does not match 'high'; the port copies that on purpose and is commented. TODO: CI verification |
 | habits | PARTIAL | daily check with the web streak rule; completion dialog (completeLife) and achievement button. Period filter (all, today, week, month). |
-| health-dashboard | PARTIAL | water %, sleep, today's exercise, last weight, active FitLife plan count. TODO: FitLife completed weeks, life achievements count |
-| health-fitlife | PARTIAL | plans (create, activate, delete), plan days with exercises (add, remove), today's checklist, progress counts. TODO: 120 ready templates, exercise library, weekly completion points and dialogs |
-| health-exdb | PARTIAL | the 26-exercise library in both languages (generated from the web data), category filter, search, details. TODO: plan-editor integration and icons |
-| health-weekly-plans | PARTIAL | 120 generated templates (same algorithm as the web), search, level and category filters, preview and add as an editable copy. TODO: plan customisation before adding |
-| health-exercise, health-weight | PARTIAL | today's exercise add/delete/search with the web's fixed seven types in a dropdown (same labels in both languages); weight add 20–300 kg, delete, last change, one-decimal display, recent trend chart (last 8 readings, web's scaling). TODO: none listed for these two pages |
-| health-water, health-sleep | PARTIAL | see page table above (routes water and sleep in main.dart). Water: the water page (renderWater at 4816 and its override at 4945) has no seven-day view. The seven-day 'Weekly water intake' chart is on the web's health dashboard (routes['health-dashboard'] at 4858), which the Dart HealthDashboardPage (dashboards_page.dart) matches. Sleep: the web's sleep page awards no points itself; its section points (getSectionPoints case 2, line 1171) are not yet computed in the Dart app |
+| health-dashboard | PARTIAL | water %, sleep, today's exercise, last weight, active FitLife plan count. TODO: FitLife completed weeks, life achievements count (web 4900 area) |
+| health-fitlife | PARTIAL | Verified against web (4980–5004 today tab, 4913 checkPlanWeek, 2642 progress): plans list with activate (no startDate reset), today tab limited to today's scheduled date, plan editor opened from a draft (cancel discards), weekly check with achievement/normal dialog (100/70 pts, achievement book entry), progress percentages. Not yet verified: the editor's full markup (web openPlanEditor) |
+| health-exdb | PARTIAL | 26-exercise library in both languages, category filter, search (name, muscles, description), detail dialog with difficulty badge. The editor is reached from the plan landing and weekly preview. |
+| health-weekly-plans | PARTIAL | 120 templates (web planTemplates), search, level and category filters; preview opens the editor on a draft copy |
+| (merged into the rows above) | — | today's exercise add/delete/search with the web's fixed seven types in a dropdown (same labels in both languages); weight add 20–300 kg, delete, last change, one-decimal display, recent trend chart (last 8 readings, web's scaling). TODO: none listed for these two pages |
+| health-water, health-sleep | PARTIAL | Water: added 'remove today's extra water' (web 4942–4975): trims only the excess from newest entries, keeps rewards and goal record, disabled at or below goal. Not yet compared: the rest of renderWater (4816). Sleep (web 5008): inputs prefilled with today's value and target as on the web; validation 0.5–24 and 4–12 matches. Section points belong to the levels section (getLevel at 3959), not health. |
 | study-dashboard | PARTIAL | web layout: progress hero (ring, done/total, remaining, today, last 7 days, weekly sessions), four metrics (subjects, saved grades, grade average, all sessions), five recent sessions, tips card (section 5). CI builds it; not yet run on a device. Web links to the other study pages: not copied (the drawer does that) |
 | study-timer | PARTIAL | countdown (number input 1–1440 min, presets 15/25/45/60) and count up; timer keeps running across pages (global controller); pause and finish save sessions of 5 s or more; 'Stop?' confirm when switching modes while running; rotating study tips every 15 s; shape choice (5 options, approximated with Flutter shapes). Alarm on finish is the system alert plus haptics. NOT ported: the web's custom alarm tones, running tick sounds and their settings (browser audio, excluded from the earlier settings scope). |
 | study-tasks | PARTIAL | search; filter dialog (status, priority, subject); add dialog with subject suggestions, due date picker, priority, customize section (estimate 1–1440, difficulty, type, notes, important); done toggle with completion time; edit (title, subject, due with format check); delete with confirm; subject list capped at 100. |
@@ -51,13 +51,13 @@ Sync: Firebase Auth and Firestore via REST (dart:io), same users/{uid} document 
 | contact-vault | PARTIAL |
 | goals | PARTIAL |
 | habits | PARTIAL |
-| health-dashboard | TODO |
-| health-exdb | TODO |
-| health-exercise | PARTIAL |
-| health-sleep | PARTIAL |
-| health-water | PARTIAL |
-| health-weekly-plans | TODO |
-| health-weight | PARTIAL |
+| health-dashboard | PARTIAL |
+| health-exdb | PARTIAL |
+| health-exercise | DONE | Landing replaces the old exercise log (web 4906): search, add, all/active/paused filter cycle, plan edit, pause/activate (flips only `active`), progress, today and weekly shortcuts |
+| health-sleep | PARTIAL | today's hours (0.5–24) prefilled, 7-day bar chart and recorded average, sleep target 4–12 (default 8) prefilled. Section points belong to the levels section (getLevel at 3959), not health. |
+| health-water | PARTIAL | see the combined row above |
+| health-weekly-plans | PARTIAL |
+| health-weight | DONE | Verified against web 5031: latest and change cards (change = round(last-prev,1), '+' only when positive, '—' with fewer than two readings), 20–300 kg validation, history newest first with date and note, delete with confirmation, trend bars (last 8, web scaling) |
 | home | TODO |
 | html-playground | PARTIAL |
 | html-projects | PARTIAL |
