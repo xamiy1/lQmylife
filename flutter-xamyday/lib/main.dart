@@ -7,6 +7,7 @@ import 'core/db.dart';
 import 'sections/health_page.dart';
 import 'sections/health_extra_page.dart';
 import 'sections/study_page.dart';
+import 'sections/dashboards_page.dart';
 import 'core/i18n.dart';
 import 'core/util.dart';
 import 'sections/common.dart';
@@ -200,7 +201,7 @@ class Shell extends StatefulWidget {
 class _ShellState extends State<Shell> {
   String _section = 'home';
 
-  static const List<String> _order = ['home', 'tasks', 'habits', 'notes', 'goals', 'water', 'sleep', 'exercise', 'weight', 'study_tasks', 'study_timer', 'grades', 'calc', 'account', 'settings'];
+  static const List<String> _order = ['home', 'tasks', 'habits', 'notes', 'goals', 'health_dashboard', 'water', 'sleep', 'exercise', 'weight', 'study_dashboard', 'study_tasks', 'study_timer', 'grades', 'calc', 'account', 'settings'];
 
   String _title() => I18n.t(_section);
 
@@ -214,6 +215,10 @@ class _ShellState extends State<Shell> {
         return NotesPage(app: appState);
       case 'goals':
         return GoalsPage(app: appState);
+      case 'health_dashboard':
+        return HealthDashboardPage(app: appState);
+      case 'study_dashboard':
+        return StudyDashboardPage(app: appState);
       case 'exercise':
         return ExercisePage(app: appState);
       case 'weight':
@@ -284,6 +289,10 @@ class _ShellState extends State<Shell> {
         return Icons.sticky_note_2_outlined;
       case 'goals':
         return Icons.flag_outlined;
+      case 'health_dashboard':
+        return Icons.favorite_outline;
+      case 'study_dashboard':
+        return Icons.dashboard_outlined;
       case 'exercise':
         return Icons.fitness_center;
       case 'weight':
