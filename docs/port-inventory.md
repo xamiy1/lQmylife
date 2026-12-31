@@ -20,7 +20,8 @@ Legend: DONE = ported with the same behavior as the web code I read; PARTIAL = l
 | settings | PARTIAL | language, dark mode. TODO: remaining settings from web routes.settings |
 | life-organizing | TODO | |
 | health-dashboard | PARTIAL | water %, sleep, today's exercise, last weight, active FitLife plan count. TODO: FitLife completed weeks, life achievements count |
-| health-exdb, health-fitlife, health-weekly-plans | TODO | |
+| health-fitlife | PARTIAL | plans (create, activate, delete), plan days with exercises (add, remove), today's checklist, progress counts. TODO: 120 ready templates, exercise library, weekly completion points and dialogs |
+| health-exdb, health-weekly-plans | TODO | |
 | health-exercise, health-weight | PARTIAL | today's exercise add/delete/search (type is free text, the web app uses a fixed list); weight add 20–300 kg, delete, last change. TODO: exercise types list, weight chart |
 | health-water, health-sleep | PARTIAL | see page table above (routes water and sleep in main.dart) |
 | study-dashboard | PARTIAL | tasks done/remaining/percent, today and last-7-days study time, sessions, grades count and average, subjects count. TODO: links to the other study pages |

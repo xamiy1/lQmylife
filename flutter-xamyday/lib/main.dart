@@ -10,6 +10,7 @@ import 'sections/study_page.dart';
 import 'sections/dashboards_page.dart';
 import 'sections/contacts_page.dart';
 import 'sections/reports_page.dart';
+import 'sections/fitlife_page.dart';
 import 'core/i18n.dart';
 import 'core/util.dart';
 import 'sections/common.dart';
@@ -203,7 +204,7 @@ class Shell extends StatefulWidget {
 class _ShellState extends State<Shell> {
   String _section = 'home';
 
-  static const List<String> _order = ['home', 'tasks', 'habits', 'notes', 'goals', 'health_dashboard', 'reports', 'water', 'sleep', 'exercise', 'weight', 'study_dashboard', 'study_tasks', 'study_timer', 'grades', 'calc', 'contacts', 'account', 'settings'];
+  static const List<String> _order = ['home', 'tasks', 'habits', 'notes', 'goals', 'health_dashboard', 'reports', 'fitlife', 'water', 'sleep', 'exercise', 'weight', 'study_dashboard', 'study_tasks', 'study_timer', 'grades', 'calc', 'contacts', 'account', 'settings'];
 
   String _title() => I18n.t(_section);
 
@@ -237,6 +238,8 @@ class _ShellState extends State<Shell> {
         return ContactVaultPage(app: appState);
       case 'reports':
         return ReportsPage(app: appState);
+      case 'fitlife':
+        return FitLifePage(app: appState);
       case 'water':
         return WaterPage(app: appState);
       case 'sleep':
@@ -315,6 +318,8 @@ class _ShellState extends State<Shell> {
         return Icons.contacts_outlined;
       case 'reports':
         return Icons.bar_chart;
+      case 'fitlife':
+        return Icons.sports_gymnastics;
       case 'water':
         return Icons.water_drop_outlined;
       case 'sleep':
