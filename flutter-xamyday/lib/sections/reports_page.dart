@@ -59,6 +59,12 @@ class _ReportsPageState extends State<ReportsPage> {
   Widget build(BuildContext context) {
     final ar = I18n.ar;
     final theme = Theme.of(context);
+    final tableStyle = (widget.app.db['preferences'] is Map
+            ? (widget.app.db['preferences'] as Map)['tableStyle']
+            : null)
+        ?.toString();
+    final tableStriped = tableStyle == 'striped';
+    final tableBordered = tableStyle == 'bordered';
     final data = buildReport(
       widget.app.db,
       period: _period,
@@ -196,6 +202,12 @@ class _ReportsPageState extends State<ReportsPage> {
             padding: const EdgeInsets.all(8),
             child: DataTable(
               columnSpacing: 16,
+              border: TableBorder.all(
+                color: tableBordered
+                    ? const Color(0xFFD4DCEC)
+                    : (theme.brightness == Brightness.dark ? const Color(0x338CC3FF) : const Color(0xFFE5EAF3)),
+                width: tableBordered ? 2 : 1,
+              ),
               columns: [
                 DataColumn(label: Text(tr('اليوم', 'Day'))),
                 DataColumn(label: Text(tr('المهام', 'Tasks'))),
@@ -205,14 +217,21 @@ class _ReportsPageState extends State<ReportsPage> {
                 DataColumn(label: Text(tr('التمارين', 'Exercise'))),
               ],
               rows: [
-                for (final d in tableDays)
-                  DataRow(cells: [
-                    DataCell(Text('${d.label}\n${d.shortDate}')),
-                    DataCell(Text('${d.tasksDone}')),
-                    DataCell(Text('${d.habitsDone}')),
-                    DataCell(Text('${d.water}')),
-                    DataCell(Text(d.sleep > 0 ? '${_num(d.sleep, 1)} ${tr('س', 'h')}' : '—')),
-                    DataCell(Text('${d.exerciseMin} ${tr('د', 'm')}')),
+                for (final e in tableDays.asMap().entries)
+                  DataRow(
+                    // Web .report-table.striped: even rows (nth-child(even), 1-based) are shaded.
+                    color: tableStriped && e.key.isOdd
+                        ? WidgetStatePropertyAll(theme.brightness == Brightness.dark
+                            ? const Color(0x2E4276CD)
+                            : const Color(0xFFFAFBFE))
+                        : null,
+                    cells: [
+                    DataCell(Text('${e.value.label}\n${e.value.shortDate}')),
+                    DataCell(Text('${e.value.tasksDone}')),
+                    DataCell(Text('${e.value.habitsDone}')),
+                    DataCell(Text('${e.value.water}')),
+                    DataCell(Text(e.value.sleep > 0 ? '${_num(e.value.sleep, 1)} ${tr('س', 'h')}' : '—')),
+                    DataCell(Text('${e.value.exerciseMin} ${tr('د', 'm')}')),
                   ]),
               ],
             ),

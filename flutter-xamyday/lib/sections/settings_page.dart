@@ -8,7 +8,22 @@ import '../core/cloud.dart';
 import '../core/db.dart';
 import '../core/i18n.dart';
 import '../core/rewards.dart';
+import '../core/util.dart';
 import 'common.dart';
+
+int _asInt(Object? v) => v is num ? v.toInt() : 0;
+
+/// Web updateLevels(): seconds of tracked use in the last 7 days (today and the 6 days before).
+int _weekUsageSeconds(Map<String, dynamic> db) {
+  final daily = db['usageDaily'];
+  if (daily is! Map) return 0;
+  final now = DateTime.now();
+  var sum = 0;
+  for (var i = 0; i < 7; i++) {
+    sum += _asInt(daily[todayKey(DateTime(now.year, now.month, now.day - i))]);
+  }
+  return sum;
+}
 
 Map<String, dynamic> _prefs(AppState app) {
   if (app.db['preferences'] is! Map) app.db['preferences'] = <String, dynamic>{};
@@ -41,6 +56,7 @@ class _SettingsPageState extends State<SettingsPage> {
   late String _waterUnit;
   late String _completionMode;
   late int _normalPoints;
+  late String _tableStyle;
 
   @override
   void initState() {
@@ -52,6 +68,8 @@ class _SettingsPageState extends State<SettingsPage> {
     _waterUnit = (p['healthWaterUnit'] ?? 'ml').toString();
     _completionMode = (p['lifeCompletionMode'] ?? 'manual').toString();
     _normalPoints = p['lifeNormalPoints'] == 20 ? 20 : 10;
+    final ts = (p['tableStyle'] ?? 'default').toString();
+    _tableStyle = const ['default', 'striped', 'bordered'].contains(ts) ? ts : 'default';
   }
 
   @override
@@ -69,6 +87,7 @@ class _SettingsPageState extends State<SettingsPage> {
     p['healthWaterUnit'] = _waterUnit;
     p['lifeCompletionMode'] = _completionMode;
     p['lifeNormalPoints'] = _normalPoints;
+    p['tableStyle'] = _tableStyle;
     widget.app.save();
     showToast(context, I18n.t('set_saved'));
   }
@@ -129,6 +148,12 @@ class _SettingsPageState extends State<SettingsPage> {
     final level = levelOf(points);
     final achState = app.db['achievements'];
     final unlocked = (achState is Map && achState['unlocked'] is List) ? (achState['unlocked'] as List).length : 0;
+    final usageSeconds = _asInt(app.db['usageSeconds']);
+    final dailyTotal = app.db['usageDaily'] is Map
+        ? (app.db['usageDaily'] as Map).values.fold<int>(0, (a, v) => a + _asInt(v))
+        : 0;
+    final usageTotal = usageSeconds > dailyTotal ? usageSeconds : dailyTotal;
+    final usageWeek = _weekUsageSeconds(app.db);
     final goalsDone = listOf(app.db, 'goals')
         .where((g) => g['done'] == true || ((g['progress'] ?? 0) as num) >= 100)
         .length;
@@ -223,6 +248,20 @@ class _SettingsPageState extends State<SettingsPage> {
                     onChanged: (v) => setState(() => _normalPoints = v ?? 10),
                   ),
                 ),
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: Text(I18n.t('table_view')),
+                  subtitle: Text(I18n.t('table_view_sub')),
+                  trailing: DropdownButton<String>(
+                    value: _tableStyle,
+                    items: [
+                      DropdownMenuItem(value: 'default', child: Text(I18n.t('table_default'))),
+                      DropdownMenuItem(value: 'striped', child: Text(I18n.t('table_striped'))),
+                      DropdownMenuItem(value: 'bordered', child: Text(I18n.t('table_bordered'))),
+                    ],
+                    onChanged: (v) => setState(() => _tableStyle = v ?? 'default'),
+                  ),
+                ),
                 FilledButton(onPressed: _saveGeneral, child: Text(I18n.t('save'))),
               ],
             ),
@@ -241,6 +280,12 @@ class _SettingsPageState extends State<SettingsPage> {
                 Text('${I18n.t('set_points_next')}: ${level.next}'),
                 Text('${I18n.t('set_goals_done')}: $goalsDone'),
                 Text('${I18n.t('set_badges')}: $unlocked/${badges.length}'),
+                const SizedBox(height: 12),
+                Text(I18n.t('usage_analytics'), style: const TextStyle(fontWeight: FontWeight.w800)),
+                Text('${I18n.t('usage_total')}: ${formatDuration(usageTotal * 1000, ar)}'),
+                Text('${I18n.t('usage_week')}: ${formatDuration(usageWeek * 1000, ar)}'),
+                Text('${I18n.t('usage_points')}: ${(usageSeconds ~/ 600) * 5}'),
+                Text(I18n.t('usage_note'), style: const TextStyle(fontSize: 12)),
               ],
             ),
           ),

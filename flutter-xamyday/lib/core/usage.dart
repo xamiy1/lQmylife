@@ -7,6 +7,7 @@ import 'dart:async';
 import 'package:flutter/widgets.dart';
 
 import 'app_state.dart';
+import 'rewards.dart';
 import 'store.dart';
 import 'util.dart';
 
@@ -45,17 +46,37 @@ class UsageTracker with WidgetsBindingObserver {
     if (mark == null) return;
     final now = DateTime.now();
     var cursor = mark;
+    var added = 0;
     while (true) {
       final nextMidnight = DateTime(cursor.year, cursor.month, cursor.day + 1);
       final end = now.isBefore(nextMidnight) ? now : nextMidnight;
       final secs = end.difference(cursor).inSeconds;
-      if (secs > 0) _add(todayKey(cursor), secs);
+      if (secs > 0) {
+        _add(todayKey(cursor), secs);
+        added += secs;
+      }
       if (end == now) break;
       cursor = nextMidnight;
     }
     _mark = now;
+    if (added > 0) _creditTime(added);
     Store.writeDb(app.db);
   }
+
+  /// Web (interval tick): every new 10 active minutes (600 s) credits 5 points, once per
+  /// milestone (web: mylife_usage_xp_milestones). Total seconds are kept in db['usageSeconds'].
+  void _creditTime(int secs) {
+    final total = _asInt(app.db['usageSeconds']) + secs;
+    app.db['usageSeconds'] = total;
+    final milestones = total ~/ 600;
+    final credited = _asInt(app.db['usageXpMilestones']);
+    if (milestones <= credited) return;
+    app.db['usageXpMilestones'] = milestones;
+    unawaited(Rewards.add(app, (milestones - credited) * 5, 'وقت الاستخدام / active app time')
+        .catchError((_) => RewardResult()));
+  }
+
+  static int _asInt(Object? v) => v is num ? v.toInt() : 0;
 
   void _add(String key, int secs) {
     if (app.db['usageDaily'] is! Map) app.db['usageDaily'] = <String, dynamic>{};
