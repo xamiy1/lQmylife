@@ -88,10 +88,24 @@ jobs:
         run: exit 1
 
       - name: Build release APK
+        id: build
         working-directory: flutter_build
         run: |
-          flutter build apk --release
-          ls -lh build/app/outputs/flutter-apk/
+          set +e
+          flutter build apk --release > /tmp/build.txt 2>&1
+          code=$?
+          cat /tmp/build.txt
+          echo "code=$code" >> "$GITHUB_OUTPUT"
+          ls -lh build/app/outputs/flutter-apk/ 2>/dev/null
+          exit $code
+
+      - name: Publish build output when the APK build fails
+        if: failure() && steps.build.outputs.code != '0'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tail -c 60000 /tmp/build.txt > /tmp/build-tail.txt
+          gh issue create --repo "${{ github.repository }}" --title "xamyday Dart APK build output (${GITHUB_SHA:0:7})" --body-file /tmp/build-tail.txt || true
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
