@@ -224,6 +224,12 @@ class HealthDashboardPage extends StatelessWidget {
   }
 }
 
+String _durationLabel(int seconds) {
+  final h = seconds ~/ 3600, m = (seconds % 3600) ~/ 60;
+  if (h > 0) return '$h ${tr('س', 'h')} $m ${tr('د', 'm')}';
+  return '$m ${tr('دقيقة', 'min')}';
+}
+
 /// Study summary (web routes['study-dashboard']).
 /// The week is the last 7 days by end time, like the web app's weekStart.
 class StudyDashboardPage extends StatelessWidget {
