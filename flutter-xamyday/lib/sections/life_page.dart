@@ -11,10 +11,18 @@ import '../core/util.dart';
 const _weekdaysAr = ['الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت', 'الأحد'];
 const _weekdaysEn = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 
-String _shortDate(int ms) {
+const _monthsAr = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
+const _monthsEn = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+const _monthsShortEn = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+// Web toLocaleDateString({month:'short', day:'numeric'}) for the upcoming list.
+String _shortDate(int ms, bool ar) {
   final d = DateTime.fromMillisecondsSinceEpoch(ms);
-  return '${d.day}/${d.month}';
+  return ar ? '${d.day} ${_monthsAr[d.month - 1]}' : '${_monthsShortEn[d.month - 1]} ${d.day}';
 }
+
+// Web toLocaleDateString({weekday:'long', year:'numeric', month:'long', day:'numeric'}).
+num _num(dynamic v) => num.tryParse((v ?? 0).toString()) ?? 0;
 
 class LifeOrganizingPage extends StatelessWidget {
   const LifeOrganizingPage({super.key, required this.app});
@@ -36,22 +44,23 @@ class LifeOrganizingPage extends StatelessWidget {
     final pct = tasks.isEmpty ? 0 : (done / tasks.length * 100).round();
     final completedHabits = habits.where((h) => h['lastDone'] == today || h['done'] == true).length;
     final completedGoals =
-        goals.where((g) => g['done'] == true || ((g['progress'] ?? 0) as num) >= 100).length;
+        goals.where((g) => g['done'] == true || _num(g['progress']) >= 100).length;
     // Same rule as the web (priority === 'high'). The web's priority keys are ui/un/ni/nn,
     // so this count is 0 there too. Kept identical on purpose; see docs/port-inventory.md.
     final highPriority = tasks
         .where((t) => t['done'] != true && (t['priority'] ?? '').toString().toLowerCase() == 'high')
         .length;
-    final upcoming = tasks.where((t) => t['done'] != true && ((t['dueAt'] ?? 0) as num) > 0).toList()
-      ..sort((a, b) => ((a['dueAt'] as num)).compareTo((b['dueAt'] as num)));
+    final upcoming = tasks.where((t) => t['done'] != true && _num(t['dueAt']) > 0).toList()
+      ..sort((a, b) => _num(a['dueAt']).compareTo(_num(b['dueAt'])));
     final upcomingTop = upcoming.take(3).toList();
     final recentNotes = notes.take(3).toList();
 
     final now = DateTime.now();
     final weekday = (ar ? _weekdaysAr : _weekdaysEn)[now.weekday - 1];
+    final monthName = (ar ? _monthsAr : _monthsEn)[now.month - 1];
     final dateText = ar
-        ? '$weekday، ${now.day}/${now.month}/${now.year}'
-        : '$weekday, ${now.day}/${now.month}/${now.year}';
+        ? '$weekday، ${now.day} $monthName ${now.year}'
+        : '$weekday, $monthName ${now.day}, ${now.year}';
 
     return ListView(
       padding: const EdgeInsets.all(16),
@@ -145,7 +154,7 @@ class LifeOrganizingPage extends StatelessWidget {
                       title: Text((t['title'] ?? '').toString().isEmpty
                           ? I18n.t('life_untitled')
                           : t['title'].toString()),
-                      trailing: Text(_shortDate((t['dueAt'] as num).toInt())),
+                      trailing: Text(_shortDate(_num(t['dueAt']).toInt(), ar)),
                     ),
               ],
             ),
@@ -169,11 +178,7 @@ class LifeOrganizingPage extends StatelessWidget {
                       contentPadding: EdgeInsets.zero,
                       dense: true,
                       leading: const Icon(Icons.circle, size: 8),
-                      title: Text(
-                        (n['body'] ?? '').toString().trim().isEmpty
-                            ? I18n.t('life_note')
-                            : (n['body'] ?? '').toString().substring(0, min(90, (n['body'] ?? '').toString().length)),
-                      ),
+                      title: Text(_noteText(n)),
                     ),
               ],
             ),
@@ -184,6 +189,14 @@ class LifeOrganizingPage extends StatelessWidget {
       ],
     );
   }
+}
+
+// Web: (x.body || x.title || '').slice(0, 90) || 'Note'.
+String _noteText(Map<String, dynamic> n) {
+  final raw = (n['body'] ?? '').toString();
+  final text = raw.isNotEmpty ? raw : (n['title'] ?? '').toString();
+  final cut = text.length > 90 ? text.substring(0, 90) : text;
+  return cut.isEmpty ? I18n.t('life_note') : cut;
 }
 
 class _Stat extends StatelessWidget {

@@ -8,10 +8,13 @@ import 'package:flutter/material.dart';
 import 'package:pdfx/pdfx.dart';
 
 import '../core/app_state.dart';
+import '../core/fit_data.dart';
 import '../core/i18n.dart';
 import '../core/pdf_store.dart';
+import '../core/pdf_tips.dart';
 import '../core/util.dart';
 import 'common.dart';
+import 'tips_card.dart';
 
 const int _maxPdfBytes = 25 * 1024 * 1024;
 
@@ -270,6 +273,8 @@ class _PdfReaderPageState extends State<PdfReaderPage> {
             ],
           ),
         ],
+        const SizedBox(height: 8),
+        const TipsCard(ar: pdfSectionTipsAr, en: pdfSectionTipsEn),
       ],
     );
   }
@@ -349,7 +354,7 @@ class _PdfLibraryPageState extends State<PdfLibraryPage> {
             child: ListTile(
               leading: const Icon(Icons.picture_as_pdf_outlined),
               title: Text((p['name'] ?? '').toString(), maxLines: 2, overflow: TextOverflow.ellipsis),
-              subtitle: Text('${_fmtSize(((p['size'] ?? 0) as num))} • ${formatDateTime(created)}'
+              subtitle: Text('${_fmtSize(((p['size'] ?? 0) as num))} • ${fitShortDate(created)}'
                   '${last > 1 ? ' • ${I18n.t('pdf_page')} $last' : ''}'),
               trailing: Row(
                 mainAxisSize: MainAxisSize.min,
@@ -361,6 +366,8 @@ class _PdfLibraryPageState extends State<PdfLibraryPage> {
             ),
           );
         }),
+        const SizedBox(height: 12),
+        const TipsCard(ar: pdfSectionTipsAr, en: pdfSectionTipsEn),
       ],
     );
   }

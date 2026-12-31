@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import '../core/i18n.dart';
 
 /// Placeholder for the web's "coming soon" study labs (study-chemistry-lab, study-physics-space).
-/// Same title, badge, heading, description and footer as the web cards. Not functional yet, like the web.
+/// Same title, heading and description as the web cards. Shown as in development, launching soon. Not functional yet.
 class LabPlaceholderPage extends StatelessWidget {
   const LabPlaceholderPage({
     super.key,
@@ -36,13 +36,13 @@ class LabPlaceholderPage extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Chip(label: Text(ar ? 'سيُضاف قريباً' : 'COMING SOON')),
+                Chip(label: Text(ar ? 'قيد التطوير · تُطلق قريباً' : 'In development · Launching soon')),
                 const SizedBox(height: 8),
                 Text(ar ? headAr : headEn, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
                 const SizedBox(height: 8),
                 Text(ar ? bodyAr : bodyEn),
                 const SizedBox(height: 12),
-                Text(ar ? 'قيد التطوير' : 'In development', style: TextStyle(fontSize: 12, color: muted)),
+                Text(ar ? 'هذا القسم قيد التطوير وسيُطلق قريباً.' : 'This section is in development and will launch soon.', style: TextStyle(fontSize: 12, color: muted)),
               ],
             ),
           ),
