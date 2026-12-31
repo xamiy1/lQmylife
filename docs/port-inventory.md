@@ -29,7 +29,7 @@ Legend: DONE = ported with the same behavior as the web code I read; PARTIAL = l
 | calc | PARTIAL | + - * / and parentheses. TODO: history |
 | pdf-reader, pdf-library | TODO | |
 | html-playground, html-projects | TODO | |
-| reports | TODO | |
+| reports | PARTIAL | 7 days, 30 days, all. Tasks, habits, water (ml), sleep average, exercise minutes, task completion rate, comparison with the previous period of the same length, activity bars. TODO: custom date range, usage time and quality profile (browser-local in the web app) |
 | contact-vault | PARTIAL | signed-in only. Add, edit, delete, search, stored in users/{uid}/contactVault. TODO: vCard/CSV import and export, device contact picker |
 | media | TODO | |
 | achievements / levels | TODO | ACHIEVEMENTS list (6 badges) and levels |
