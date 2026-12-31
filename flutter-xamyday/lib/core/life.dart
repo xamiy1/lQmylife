@@ -50,7 +50,7 @@ Future<LifeResult> addLifeAchievement(AppState app, String type, Map<String, dyn
   if (reward > 0) {
     await Rewards.add(app, reward, 'life-achievement-$type', claimId: '${type}_${sid}_achievement');
   }
-  var badges = <Badge>[];
+  var badges = <AchBadge>[];
   if (type == 'task') {
     badges = recordTaskDone(db);
   }
@@ -64,8 +64,8 @@ Future<LifeResult> addLifeAchievement(AppState app, String type, Map<String, dyn
 class LifeResult {
   LifeResult({required this.added, this.badges = const []});
   final bool added;
-  final List<Badge> badges;
+  final List<AchBadge> badges;
 }
 
-String achievementNoticeText(Badge b) =>
+String achievementNoticeText(AchBadge b) =>
     '${I18n.ar ? 'إنجاز جديد: ' : 'Achievement unlocked: '}${I18n.ar ? b.nameAr : b.nameEn}';

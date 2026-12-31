@@ -40,7 +40,7 @@ class _GoalsPageState extends State<GoalsPage> {
     final p = ((g['progress'] ?? 0) as num).toInt();
     final next = (p + delta).clamp(0, 100).toInt();
     g['progress'] = next;
-    var badges = <Badge>[];
+    var badges = <AchBadge>[];
     if (next >= 100) {
       badges = recordGoalDone(widget.app.db, g['id'].toString()); // web recordGoalAchievement()
     }

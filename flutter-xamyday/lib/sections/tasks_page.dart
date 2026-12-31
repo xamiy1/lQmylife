@@ -78,7 +78,7 @@ class _TasksPageState extends State<TasksPage> {
 
   void _toggle(Map<String, dynamic> task) {
     task['done'] = !(task['done'] == true);
-    var badges = <Badge>[];
+    var badges = <AchBadge>[];
     if (task['done'] == true) {
       task['completedAt'] = DateTime.now().millisecondsSinceEpoch;
       badges = recordTaskDone(widget.app.db); // web recordTaskAchievement()

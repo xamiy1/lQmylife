@@ -4,8 +4,8 @@ import 'dart:math';
 String _key(DateTime d) =>
     '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
 
-class Badge {
-  const Badge(this.id, this.nameAr, this.nameEn, this.descAr, this.descEn, this.test);
+class AchBadge {
+  const AchBadge(this.id, this.nameAr, this.nameEn, this.descAr, this.descEn, this.test);
   final String id;
   final String nameAr;
   final String nameEn;
@@ -22,13 +22,13 @@ class AchStats {
 }
 
 /// Same six badges, same thresholds, same order as the web ACHIEVEMENTS list.
-final List<Badge> badges = [
-  Badge('first_task', 'بداية موفقة', 'First Step', 'أكمل أول مهمة', 'Complete your first task', (a) => a.completedTasks >= 1),
-  Badge('five_tasks', 'نشاط متزايد', 'Getting Things Done', 'أكمل 5 مهام', 'Complete 5 tasks', (a) => a.completedTasks >= 5),
-  Badge('seven_day_streak', 'استمرارية رائعة', '7-Day Streak', 'أنجز مهامًا 7 أيام متتالية', 'Complete tasks 7 days in a row', (a) => a.streak >= 7),
-  Badge('thirty_tasks', 'إنجاز مميز', 'Diamond Achiever', 'أكمل 30 مهمة', 'Complete 30 tasks', (a) => a.completedTasks >= 30),
-  Badge('hundred_tasks', 'أسطورة الإنجاز', 'Legend', 'أكمل 100 مهمة', 'Complete 100 tasks', (a) => a.completedTasks >= 100),
-  Badge('ten_goals', 'صائد الأهداف', 'Goal Hunter', 'أكمل 10 أهداف', 'Finish 10 goals', (a) => a.completedGoals >= 10),
+final List<AchBadge> badges = [
+  AchBadge('first_task', 'بداية موفقة', 'First Step', 'أكمل أول مهمة', 'Complete your first task', (a) => a.completedTasks >= 1),
+  AchBadge('five_tasks', 'نشاط متزايد', 'Getting Things Done', 'أكمل 5 مهام', 'Complete 5 tasks', (a) => a.completedTasks >= 5),
+  AchBadge('seven_day_streak', 'استمرارية رائعة', '7-Day Streak', 'أنجز مهامًا 7 أيام متتالية', 'Complete tasks 7 days in a row', (a) => a.streak >= 7),
+  AchBadge('thirty_tasks', 'إنجاز مميز', 'Diamond Achiever', 'أكمل 30 مهمة', 'Complete 30 tasks', (a) => a.completedTasks >= 30),
+  AchBadge('hundred_tasks', 'أسطورة الإنجاز', 'Legend', 'أكمل 100 مهمة', 'Complete 100 tasks', (a) => a.completedTasks >= 100),
+  AchBadge('ten_goals', 'صائد الأهداف', 'Goal Hunter', 'أكمل 10 أهداف', 'Finish 10 goals', (a) => a.completedGoals >= 10),
 ];
 
 Map<String, dynamic> _achOf(Map<String, dynamic> db) {
@@ -72,10 +72,10 @@ AchStats achStats(Map<String, dynamic> db, [DateTime? now]) {
 }
 
 /// Unlocks every badge whose condition is now met and returns the newly unlocked ones.
-List<Badge> _checkUnlocks(Map<String, dynamic> db) {
+List<AchBadge> _checkUnlocks(Map<String, dynamic> db) {
   final a = _achOf(db);
   final stats = achStats(db);
-  final fresh = <Badge>[];
+  final fresh = <AchBadge>[];
   final unlocked = a['unlocked'] as List;
   for (final b in badges) {
     if (!unlocked.contains(b.id) && b.test(stats)) {
@@ -87,7 +87,7 @@ List<Badge> _checkUnlocks(Map<String, dynamic> db) {
 }
 
 /// Called when a task is completed (web recordTaskAchievement).
-List<Badge> recordTaskDone(Map<String, dynamic> db) {
+List<AchBadge> recordTaskDone(Map<String, dynamic> db) {
   final a = _achOf(db);
   final today = _key(DateTime.now());
   final days = a['days'] as List;
@@ -96,7 +96,7 @@ List<Badge> recordTaskDone(Map<String, dynamic> db) {
 }
 
 /// Called when a goal reaches 100% (web recordGoalAchievement).
-List<Badge> recordGoalDone(Map<String, dynamic> db, String goalId) {
+List<AchBadge> recordGoalDone(Map<String, dynamic> db, String goalId) {
   final a = _achOf(db);
   final done = a['completedGoals'] as List;
   if (goalId.isNotEmpty && !done.contains(goalId)) done.add(goalId);
