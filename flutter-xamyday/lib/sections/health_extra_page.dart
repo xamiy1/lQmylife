@@ -2,12 +2,13 @@ import 'package:flutter/material.dart';
 
 import '../core/app_state.dart';
 import '../core/db.dart';
+import '../core/i18n.dart';
 import '../core/util.dart';
 import 'common.dart';
 import 'health_page.dart' show tr;
 
 /// Exercise log for today (web routes['health-exercise']).
-/// The web app uses a fixed list of exercise types; here the type is free text.
+/// Exercise types are the web's fixed list (routes['health-exercise']), chosen from a dropdown.
 class ExercisePage extends StatefulWidget {
   const ExercisePage({super.key, required this.app});
   final AppState app;
@@ -16,17 +17,22 @@ class ExercisePage extends StatefulWidget {
 }
 
 class _ExercisePageState extends State<ExercisePage> {
-  final TextEditingController _type = TextEditingController();
+  String? _type;
   final TextEditingController _minutes = TextEditingController();
   final TextEditingController _note = TextEditingController();
   String _query = '';
 
   List<Map<String, dynamic>> get _all => listOf(widget.app.db, 'exercises');
 
+  // Web catOpts: the same seven labels, in the current language.
+  static const List<String> _typesAr = ['مشي', 'جري', 'تمارين قوة', 'دراجة', 'سباحة', 'يوغا', 'أخرى'];
+  static const List<String> _typesEn = ['Walk', 'Run', 'Strength', 'Bike', 'Swim', 'Yoga', 'Other'];
+  List<String> get _options => I18n.ar ? _typesAr : _typesEn;
+
   void _add() {
     final m = int.tryParse(_minutes.text.trim());
     if (m == null || m < 1) return showToast(context, tr('أدخل مدة صحيحة بالدقائق', 'Enter a valid number of minutes'));
-    final type = _type.text.trim().isEmpty ? tr('تمرين', 'Exercise') : _type.text.trim();
+    final type = _type ?? _options.first;
     (widget.app.db['exercises'] as List).insert(0, {
       'id': uid(),
       'date': todayKey(),
@@ -35,7 +41,6 @@ class _ExercisePageState extends State<ExercisePage> {
       'note': _note.text.trim(),
       'created': DateTime.now().millisecondsSinceEpoch,
     });
-    _type.clear();
     _minutes.clear();
     _note.clear();
     widget.app.save();
@@ -73,7 +78,17 @@ class _ExercisePageState extends State<ExercisePage> {
           child: Padding(
             padding: const EdgeInsets.all(14),
             child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              TextField(controller: _type, decoration: InputDecoration(labelText: tr('نوع التمرين', 'Exercise type'), border: const OutlineInputBorder())),
+              InputDecorator(
+                decoration: InputDecoration(labelText: tr('نوع التمرين', 'Exercise type'), border: const OutlineInputBorder()),
+                child: DropdownButtonHideUnderline(
+                  child: DropdownButton<String>(
+                    value: _type ?? _options.first,
+                    isExpanded: true,
+                    items: [for (final o in _options) DropdownMenuItem(value: o, child: Text(o))],
+                    onChanged: (v) => setState(() => _type = v),
+                  ),
+                ),
+              ),
               const SizedBox(height: 8),
               TextField(
                 controller: _minutes,
@@ -164,7 +179,7 @@ class _WeightPageState extends State<WeightPage> {
           child: Padding(
             padding: const EdgeInsets.all(16),
             child: Column(children: [
-              Text(last == null ? '—' : '${last['kg']} ${tr('كغ', 'kg')}', style: const TextStyle(fontSize: 30, fontWeight: FontWeight.w900)),
+              Text(last == null ? '—' : '${(last['kg'] as num).toStringAsFixed(1)} ${tr('كغ', 'kg')}', style: const TextStyle(fontSize: 30, fontWeight: FontWeight.w900)),
               Text(diff.isEmpty ? tr('آخر قراءة', 'Last reading') : '${tr('التغيير', 'Change')}: $diff'),
             ]),
           ),
@@ -187,18 +202,81 @@ class _WeightPageState extends State<WeightPage> {
           ),
         ),
         const SizedBox(height: 12),
+        Card(
+          child: Padding(
+            padding: const EdgeInsets.all(14),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(tr('اتجاه القياسات الأخيرة', 'Recent weight trend'), style: const TextStyle(fontWeight: FontWeight.w800)),
+                const SizedBox(height: 10),
+                if (items.length > 1)
+                  _trend(items.take(8).toList().reversed.toList())
+                else
+                  Text(tr('أضف قياسين أو أكثر لعرض الاتجاه.', 'Add at least two measurements to view a trend.')),
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(height: 12),
         if (items.isEmpty)
           EmptyState(tr('لا توجد قراءات بعد', 'No readings yet'))
         else
           for (final w in items)
             Card(
               child: ListTile(
-                title: Text('${w['kg']} ${tr('كغ', 'kg')}'),
+                title: Text('${(w['kg'] as num).toStringAsFixed(1)} ${tr('كغ', 'kg')}'),
                 subtitle: Text(formatDateTime((w['created'] as num).toInt()) + ((w['note'] ?? '').toString().isEmpty ? '' : ' • ${w['note']}')),
                 trailing: IconButton(icon: const Icon(Icons.close), onPressed: () => _delete(w)),
               ),
             ),
       ],
     );
+  }
+
+  // Web: bars scaled between the min and max of the shown readings; height = max(8, (kg-min)/range·75+20) %.
+  Widget _trend(List<Map<String, dynamic>> recent) {
+    final kgs = recent.map((x) => (x['kg'] as num).toDouble()).toList();
+    final lo = kgs.reduce((a, b) => a < b ? a : b);
+    final hi = kgs.reduce((a, b) => a > b ? a : b);
+    final range = (hi - lo) < 1 ? 1.0 : (hi - lo);
+    final color = Theme.of(context).colorScheme.primary;
+    return SizedBox(
+      height: 150,
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.end,
+        children: [
+          for (var i = 0; i < recent.length; i++)
+            Expanded(
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 3),
+                child: Column(
+                  children: [
+                    Expanded(
+                      child: Align(
+                        alignment: Alignment.bottomCenter,
+                        child: FractionallySizedBox(
+                          heightFactor: ((((kgs[i] - lo) / range) * 75 + 20) < 8 ? 8 : ((kgs[i] - lo) / range) * 75 + 20) / 100,
+                          child: Tooltip(
+                            message: '${kgs[i].toStringAsFixed(1)} ${tr('كغ', 'kg')}',
+                            child: Container(decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(6))),
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(_shortDate((recent[i]['created'] as num).toInt()), style: const TextStyle(fontSize: 10)),
+                  ],
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
+  String _shortDate(int ms) {
+    final d = DateTime.fromMillisecondsSinceEpoch(ms);
+    return '${d.day.toString().padLeft(2, '0')}/${d.month.toString().padLeft(2, '0')}';
   }
 }

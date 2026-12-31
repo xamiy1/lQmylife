@@ -13,8 +13,8 @@ Legend: DONE = ported with the same behavior as the web code I read; PARTIAL = l
 | habits | DONE | add, toggle, streak rule (yesterday +1, else 1), delete, search |
 | notes | DONE | add, delete with confirm, search |
 | goals | PARTIAL | add, +10%/-10%, delete, search. Reaching 100% records the goal and unlocks badges (recordGoalAchievement). Completion dialog as for tasks; reaching 100% via +10% runs it (cancel keeps progress at 100, not done, as the web does). Achievement button on completed goals. Period filter (all, today, week, month). |
-| water | PARTIAL | intake add (ml or L), today's log with delete, daily goal 250–10000 ml with 24h lock, extra-reward units (10 pts per full 500 ml above goal), completion dialog (achievement 50 pts or normal 20 pts), reversal on delete, rollback if the points update fails. Points use the wallet in lib/core/rewards.dart. TODO: last-7-day water display |
-| sleep | PARTIAL | today's hours (0.5–24), 7-day bar chart and recorded average, sleep target 4–12 (default 8). TODO: sleep reward points if any |
+| water | PARTIAL | intake add (ml or L), today's log with delete, daily goal 250–10000 ml with 24h lock, extra-reward units (10 pts per full 500 ml above goal), completion dialog (achievement 50 pts or normal 20 pts), reversal on delete, rollback if the points update fails. Points use the wallet in lib/core/rewards.dart. Web has no 7-day water display (not applicable). |
+| sleep | PARTIAL | today's hours (0.5–24), 7-day bar chart and recorded average, sleep target 4–12 (default 8). Section points from the web's getSectionPoints (line 1171) not yet in the Dart app |
 | home | PARTIAL | 4 of 7 cards (tasks, habits, notes, goals). TODO: health cards (water, sleep), study, reports, project lab cards, progress panel |
 | account | PARTIAL | username (saved locally), sign-in status, sync status and sync now, password reset email (Cloud.sendPasswordReset), reset data, logout (keeps local data). TODO: profile fields (job, education, bio), local profile switch, usage stats |
 | settings | PARTIAL | language, dark mode, general (country, region, health day start, water unit), completion behaviour (lifeCompletionMode, lifeNormalPoints), levels and points summary, backup export and import in the web's mylife-backup format (schemaVersion 1, 25 MB limit, pre-restore copy, auth kept). Sounds, animations and quality profile are browser-only and excluded. TODO: CI verification of the file_selector and path_provider backup flow on device |
@@ -24,8 +24,8 @@ Legend: DONE = ported with the same behavior as the web code I read; PARTIAL = l
 | health-fitlife | PARTIAL | plans (create, activate, delete), plan days with exercises (add, remove), today's checklist, progress counts. TODO: 120 ready templates, exercise library, weekly completion points and dialogs |
 | health-exdb | PARTIAL | the 26-exercise library in both languages (generated from the web data), category filter, search, details. TODO: plan-editor integration and icons |
 | health-weekly-plans | PARTIAL | 120 generated templates (same algorithm as the web), search, level and category filters, preview and add as an editable copy. TODO: plan customisation before adding |
-| health-exercise, health-weight | PARTIAL | today's exercise add/delete/search (type is free text, the web app uses a fixed list); weight add 20–300 kg, delete, last change. TODO: exercise types list, weight chart |
-| health-water, health-sleep | PARTIAL | see page table above (routes water and sleep in main.dart) |
+| health-exercise, health-weight | PARTIAL | today's exercise add/delete/search with the web's fixed seven types in a dropdown (same labels in both languages); weight add 20–300 kg, delete, last change, one-decimal display, recent trend chart (last 8 readings, web's scaling). TODO: none listed for these two pages |
+| health-water, health-sleep | PARTIAL | see page table above (routes water and sleep in main.dart). Water: the web has no seven-day water display (checked renderWater at 4816 and its overrides), so that item is not applicable. Sleep: the web's sleep page awards no points itself; its section points (getSectionPoints case 2, line 1171) are not yet computed in the Dart app |
 | study-dashboard | PARTIAL | tasks done/remaining/percent, today and last-7-days study time, sessions, grades count and average, subjects count. TODO: links to the other study pages |
 | study-timer, study-tasks, study-grades | PARTIAL | timer: count up or countdown (5–120 min), saves sessions of 5 s or more, today's total. Tasks: add with subject and due date, toggle, delete, search. Grades: save subject/exam/score/total, average. TODO: study dashboard, subject filter, grade calculator modes
 | study-chemistry-lab, study-physics-space | PARTIAL | placeholder pages with the web's 'coming soon' wording (قريبا). Not functional, as in the web |
@@ -51,11 +51,11 @@ Sync: Firebase Auth and Firestore via REST (dart:io), same users/{uid} document 
 | habits | PARTIAL |
 | health-dashboard | TODO |
 | health-exdb | TODO |
-| health-exercise | TODO |
+| health-exercise | PARTIAL |
 | health-sleep | PARTIAL |
 | health-water | PARTIAL |
 | health-weekly-plans | TODO |
-| health-weight | TODO |
+| health-weight | PARTIAL |
 | home | TODO |
 | html-playground | PARTIAL |
 | html-projects | PARTIAL |
