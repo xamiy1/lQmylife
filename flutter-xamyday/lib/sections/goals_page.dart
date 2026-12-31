@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
 
+import '../core/achievements.dart';
+import '../core/life.dart';
+
 import '../core/app_state.dart';
 import '../core/db.dart';
 import '../core/i18n.dart';
@@ -35,9 +38,17 @@ class _GoalsPageState extends State<GoalsPage> {
 
   void _change(Map<String, dynamic> g, int delta) {
     final p = ((g['progress'] ?? 0) as num).toInt();
-    g['progress'] = (p + delta).clamp(0, 100);
+    final next = (p + delta).clamp(0, 100).toInt();
+    g['progress'] = next;
+    var badges = <AchBadge>[];
+    if (next >= 100) {
+      badges = recordGoalDone(widget.app.db, g['id'].toString()); // web recordGoalAchievement()
+    }
     widget.app.save();
     setState(() {});
+    for (final b in badges) {
+      showToast(context, achievementNoticeText(b));
+    }
   }
 
   Future<void> _delete(Map<String, dynamic> g) async {

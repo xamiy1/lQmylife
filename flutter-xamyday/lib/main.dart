@@ -5,6 +5,15 @@ import 'core/app_state.dart';
 import 'core/cloud.dart';
 import 'core/db.dart';
 import 'sections/health_page.dart';
+import 'sections/health_extra_page.dart';
+import 'sections/study_page.dart';
+import 'sections/dashboards_page.dart';
+import 'sections/contacts_page.dart';
+import 'sections/reports_page.dart';
+import 'sections/fitlife_page.dart';
+import 'sections/exercise_library_page.dart';
+import 'sections/achievements_page.dart';
+import 'sections/labs_page.dart';
 import 'core/i18n.dart';
 import 'core/util.dart';
 import 'sections/common.dart';
@@ -198,7 +207,7 @@ class Shell extends StatefulWidget {
 class _ShellState extends State<Shell> {
   String _section = 'home';
 
-  static const List<String> _order = ['home', 'tasks', 'habits', 'notes', 'goals', 'water', 'sleep', 'account', 'settings'];
+  static const List<String> _order = ['home', 'tasks', 'habits', 'notes', 'goals', 'health_dashboard', 'reports', 'fitlife', 'exercise_library', 'weekly_plans', 'water', 'sleep', 'exercise', 'weight', 'study_dashboard', 'study_tasks', 'study_timer', 'grades', 'calc', 'contacts', 'achievements', 'chemistry_lab', 'physics_space', 'account', 'settings'];
 
   String _title() => I18n.t(_section);
 
@@ -212,6 +221,48 @@ class _ShellState extends State<Shell> {
         return NotesPage(app: appState);
       case 'goals':
         return GoalsPage(app: appState);
+      case 'health_dashboard':
+        return HealthDashboardPage(app: appState);
+      case 'study_dashboard':
+        return StudyDashboardPage(app: appState);
+      case 'exercise':
+        return ExercisePage(app: appState);
+      case 'weight':
+        return WeightPage(app: appState);
+      case 'study_tasks':
+        return StudyTasksPage(app: appState);
+      case 'study_timer':
+        return StudyTimerPage(app: appState);
+      case 'grades':
+        return StudyGradesPage(app: appState);
+      case 'calc':
+        return const CalculatorPage();
+      case 'contacts':
+        return ContactVaultPage(app: appState);
+      case 'reports':
+        return ReportsPage(app: appState);
+      case 'fitlife':
+        return FitLifePage(app: appState);
+      case 'exercise_library':
+        return const ExerciseLibraryPage();
+      case 'weekly_plans':
+        return WeeklyPlansPage(app: appState);
+      case 'achievements':
+        return AchievementsPage(app: appState);
+      case 'chemistry_lab':
+        return const LabPlaceholderPage(
+          titleAr: 'المختبر الكيميائي',
+          titleEn: 'Chemical laboratory',
+          bodyAr: 'بيئة مختبرية كيميائية تفاعلية. هذا القسم قيد الإعداد ولم يُفعَّل بعد.',
+          bodyEn: 'Interactive chemical laboratory. This section is being prepared and is not active yet.',
+        );
+      case 'physics_space':
+        return const LabPlaceholderPage(
+          titleAr: 'الفيزياء والفضاء',
+          titleEn: 'Physics & space',
+          bodyAr: 'عروض وتجارب فيزيائية وفضائية. هذا القسم قيد الإعداد ولم يُفعَّل بعد.',
+          bodyEn: 'Physics and space presentations. This section is being prepared and is not active yet.',
+        );
       case 'water':
         return WaterPage(app: appState);
       case 'sleep':
@@ -270,6 +321,38 @@ class _ShellState extends State<Shell> {
         return Icons.sticky_note_2_outlined;
       case 'goals':
         return Icons.flag_outlined;
+      case 'health_dashboard':
+        return Icons.favorite_outline;
+      case 'study_dashboard':
+        return Icons.dashboard_outlined;
+      case 'exercise':
+        return Icons.fitness_center;
+      case 'weight':
+        return Icons.monitor_weight_outlined;
+      case 'study_tasks':
+        return Icons.assignment_outlined;
+      case 'study_timer':
+        return Icons.timer_outlined;
+      case 'grades':
+        return Icons.school_outlined;
+      case 'calc':
+        return Icons.calculate_outlined;
+      case 'contacts':
+        return Icons.contacts_outlined;
+      case 'reports':
+        return Icons.bar_chart;
+      case 'fitlife':
+        return Icons.sports_gymnastics;
+      case 'exercise_library':
+        return Icons.menu_book_outlined;
+      case 'weekly_plans':
+        return Icons.calendar_view_week_outlined;
+      case 'achievements':
+        return Icons.emoji_events_outlined;
+      case 'chemistry_lab':
+        return Icons.science_outlined;
+      case 'physics_space':
+        return Icons.rocket_launch_outlined;
       case 'water':
         return Icons.water_drop_outlined;
       case 'sleep':
@@ -342,6 +425,10 @@ class HomePage extends StatelessWidget {
       (I18n.t('habits'), '$habitDone/${habits.length}', 'habits', pct(habitDone, habits.length)),
       (I18n.t('notes'), '${notes.length}', 'notes', 0),
       (I18n.t('goals'), '${goals.length}', 'goals', 0),
+      _waterCard(app),
+      _sleepCard(app),
+      _exerciseCard(app),
+      _studyCard(app),
     ];
     return ListView(
       padding: const EdgeInsets.all(16),
@@ -382,6 +469,37 @@ class HomePage extends StatelessWidget {
       ],
     );
   }
+}
+
+// Summary cards for the home screen; values come from the same fields the section pages write.
+(String, String, String, int) _waterCard(AppState app) {
+  final rec = (app.db['waterDaily'] as Map?)?[healthDayKey(app.db)] as Map?;
+  final intake = ((rec?['intakeMl'] ?? 0) as num).toDouble();
+  final goal = ((app.db['waterGoalMl'] ?? 2000) as num).toDouble();
+  final pct = goal <= 0 ? 0 : (intake / goal * 100).clamp(0, 100).round();
+  return (I18n.t('water'), '${intake.round()}/${goal.round()} ml', 'water', pct);
+}
+
+(String, String, String, int) _sleepCard(AppState app) {
+  final h = ((((app.db['sleep'] as Map?) ?? const {})[healthDayKey(app.db)]) ?? 0) as num;
+  final target = ((app.db['preferences'] as Map?)?['sleepGoalHours'] ?? 8) as num;
+  final pct = target <= 0 ? 0 : (h / target * 100).clamp(0, 100).round();
+  return (I18n.t('sleep'), h > 0 ? '${h.toStringAsFixed(1)} h' : '—', 'sleep', pct);
+}
+
+(String, String, String, int) _exerciseCard(AppState app) {
+  final today = todayKey();
+  final mins = listOf(app.db, 'exercises')
+      .where((e) => e['date'] == today)
+      .fold<int>(0, (a, e) => a + ((e['minutes'] ?? 0) as num).toInt());
+  return (I18n.t('exercise'), '$mins min', 'exercise', mins > 0 ? 100 : 0);
+}
+
+(String, String, String, int) _studyCard(AppState app) {
+  final study = app.db['study'] as Map?;
+  final tasks = ((study?['tasks'] as List?) ?? const []).whereType<Map>().toList();
+  final done = tasks.where((t) => t['done'] == true).length;
+  return (I18n.t('study_tasks'), '$done/${tasks.length}', 'study_tasks', tasks.isEmpty ? 0 : (done / tasks.length * 100).round());
 }
 
 class AccountPage extends StatelessWidget {
