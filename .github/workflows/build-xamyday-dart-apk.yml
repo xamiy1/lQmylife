@@ -60,6 +60,16 @@ jobs:
           open(path, 'w', encoding='utf-8').write(s)
           PY
 
+      - name: Skip release lint (lint crashes inside the webview_flutter_android plugin)
+        run: |
+          # Lint itself fails (NoSuchMethodError inside the lint analyzer) on the plugin's Kotlin
+          # sources. This only disables the release lint gate; the APK build and analysis still run.
+          if [ -f flutter_build/android/app/build.gradle.kts ]; then
+            printf '\nandroid { lint { checkReleaseBuilds = false } }\n' >> flutter_build/android/app/build.gradle.kts
+          else
+            printf '\nandroid { lint { checkReleaseBuilds false } }\n' >> flutter_build/android/app/build.gradle
+          fi
+
       - name: Install stable signing key
         run: |
           mkdir -p "$HOME/.android"
