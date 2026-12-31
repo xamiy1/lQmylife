@@ -14,6 +14,7 @@ import 'sections/fitlife_page.dart';
 import 'sections/exercise_library_page.dart';
 import 'sections/achievements_page.dart';
 import 'sections/labs_page.dart';
+import 'sections/pdf_page.dart';
 import 'core/i18n.dart';
 import 'core/util.dart';
 import 'sections/common.dart';
@@ -207,7 +208,7 @@ class Shell extends StatefulWidget {
 class _ShellState extends State<Shell> {
   String _section = 'home';
 
-  static const List<String> _order = ['home', 'tasks', 'habits', 'notes', 'goals', 'health_dashboard', 'reports', 'fitlife', 'exercise_library', 'weekly_plans', 'water', 'sleep', 'exercise', 'weight', 'study_dashboard', 'study_tasks', 'study_timer', 'grades', 'calc', 'contacts', 'achievements', 'chemistry_lab', 'physics_space', 'account', 'settings'];
+  static const List<String> _order = ['home', 'tasks', 'habits', 'notes', 'goals', 'health_dashboard', 'reports', 'fitlife', 'exercise_library', 'weekly_plans', 'water', 'sleep', 'exercise', 'weight', 'study_dashboard', 'study_tasks', 'study_timer', 'grades', 'calc', 'contacts', 'achievements', 'chemistry_lab', 'physics_space', 'pdf_reader', 'pdf_library', 'account', 'settings'];
 
   String _title() => I18n.t(_section);
 
@@ -249,6 +250,10 @@ class _ShellState extends State<Shell> {
         return WeeklyPlansPage(app: appState);
       case 'achievements':
         return AchievementsPage(app: appState);
+      case 'pdf_reader':
+        return PdfReaderPage(app: appState);
+      case 'pdf_library':
+        return PdfLibraryPage(app: appState);
       case 'chemistry_lab':
         return const LabPlaceholderPage(
           titleAr: 'المختبر الكيميائي',
@@ -349,6 +354,10 @@ class _ShellState extends State<Shell> {
         return Icons.calendar_view_week_outlined;
       case 'achievements':
         return Icons.emoji_events_outlined;
+      case 'pdf_reader':
+        return Icons.picture_as_pdf_outlined;
+      case 'pdf_library':
+        return Icons.library_books_outlined;
       case 'chemistry_lab':
         return Icons.science_outlined;
       case 'physics_space':
