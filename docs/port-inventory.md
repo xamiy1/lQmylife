@@ -35,7 +35,7 @@ Legend: DONE = ported with the same behavior as the web code I read; PARTIAL = l
 | contact-vault | PARTIAL | signed-in only. Add, edit, delete, search, stored in users/{uid}/contactVault. TODO: vCard/CSV import and export, device contact picker |
 | media | TODO | |
 | achievements / levels | PARTIAL | 6 badges (same thresholds as the web), streak, level (threshold round(1000·1.2^(n-1)), max 20), points balance, achievement book (life achievements from water and life helper). TODO: web life list page (completeLife dialog) |
-| pdf-reader, pdf-library | PARTIAL | upload (25 MB limit), library with search, total count, open and delete (file bytes in app documents via path_provider; metadata in db.pdfs), reader with page navigation, zoom 0.5–3 in 0.2 steps, fit, last page saved. Rendering uses pdfx and file pick uses file_picker. TODO: CI verification of the packages, web's 'page' label is 'Next' (bug), not copied. Web stores files in IndexedDB. |
+| pdf-reader, pdf-library | PARTIAL | upload (25 MB limit), library with search, total count, open and delete (file bytes in app documents via path_provider; metadata in db.pdfs), reader with page navigation, zoom 0.5–3 in 0.2 steps, fit, last page saved. Rendering uses pdfx and file pick uses file_selector (file_picker was rejected by CI: compiled against Android API 34, while flutter_plugin_android_lifecycle needs API 36+). TODO: CI verification of the packages, web's 'page' label is 'Next' (bug), not copied. Web stores files in IndexedDB. |
 | auth: Google login, guest profile picker | TODO | email/password and guest are done |
 | ads | REMOVED | decision: no ads in the Flutter version |
 

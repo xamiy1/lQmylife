@@ -1,9 +1,9 @@
 // PDF reader and library, ported from the web routes pdf-reader and pdf-library.
-// Rendering: pdfx. Upload: file_picker. Limit 25 MB like the web.
+// Rendering: pdfx. Upload: file_selector. Limit 25 MB like the web.
 import 'dart:math';
 import 'dart:typed_data';
 
-import 'package:file_picker/file_picker.dart';
+import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
 import 'package:pdfx/pdfx.dart';
 
@@ -72,20 +72,25 @@ class _PdfReaderPageState extends State<PdfReaderPage> {
   }
 
   Future<void> _upload() async {
-    final result = await FilePicker.platform.pickFiles(
-      type: FileType.custom,
-      allowedExtensions: const ['pdf'],
-      withData: true,
+    final XFile? file = await openFile(
+      acceptedTypeGroups: const [
+        XTypeGroup(label: 'PDF', extensions: ['pdf'], mimeTypes: ['application/pdf']),
+      ],
     );
-    if (result == null || result.files.isEmpty) {
+    if (file == null) {
       return;
     }
-    final file = result.files.single;
-    if (file.size > _maxPdfBytes) {
+    final int size = await file.length();
+    if (size > _maxPdfBytes) {
       _toast('pdf_size_limit');
       return;
     }
-    final bytes = file.bytes;
+    Uint8List? bytes;
+    try {
+      bytes = await file.readAsBytes();
+    } catch (_) {
+      bytes = null;
+    }
     if (bytes == null) {
       _toast('pdf_save_failed');
       return;
@@ -100,7 +105,7 @@ class _PdfReaderPageState extends State<PdfReaderPage> {
     _pdfRaw(widget.app).insert(0, {
       'id': id,
       'name': file.name,
-      'size': file.size,
+      'size': size,
       'created': DateTime.now().millisecondsSinceEpoch,
       'lastPage': 1,
     });
