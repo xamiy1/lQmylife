@@ -4,7 +4,7 @@ import '../core/app_state.dart';
 import '../core/i18n.dart';
 import '../core/report_data.dart';
 import '../core/report_pdf.dart';
-import '../core/util.dart';
+import 'common.dart';
 import 'health_page.dart' show tr;
 
 /// Reports (web routes.reports, life-app/index.html 2650).
