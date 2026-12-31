@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../core/app_state.dart';
+import '../core/fitlife_week.dart';
 import '../core/i18n.dart';
 import '../core/util.dart';
 import 'common.dart';
@@ -41,6 +42,54 @@ class FitLifePage extends StatefulWidget {
 }
 
 class _FitLifePageState extends State<FitLifePage> {
+  // Web checkPlanWeek(): after a tick, if the plan's week is complete, ask how to record it.
+  Future<void> _checkWeek(Map<String, dynamic> plan) async {
+    final wk = completedPlanWeek(widget.app.db, plan, DateTime.now());
+    if (wk == null || !mounted) return;
+    final achievement = await showDialog<bool>(
+      context: context,
+      builder: (ctx) {
+        var choice = true; // web: achievement selected by default
+        return StatefulBuilder(
+          builder: (ctx, setLocal) => AlertDialog(
+            title: Text(tr('اكتملت الخطة الأسبوعية', 'Weekly plan completed')),
+            content: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(plan['name'].toString(), style: const TextStyle(fontWeight: FontWeight.w800)),
+                Text(tr('أكملت جميع أيام التدريب المحددة.', 'You completed all scheduled training days.')),
+                RadioListTile<bool>(
+                  contentPadding: EdgeInsets.zero,
+                  value: true,
+                  groupValue: choice,
+                  title: Text(tr('إنجاز · 100 نقطة', 'Achievement · 100 points')),
+                  onChanged: (v) => setLocal(() => choice = v ?? true),
+                ),
+                RadioListTile<bool>(
+                  contentPadding: EdgeInsets.zero,
+                  value: false,
+                  groupValue: choice,
+                  title: Text(tr('عادي · 70 نقطة', 'Normal · 70 points')),
+                  onChanged: (v) => setLocal(() => choice = v ?? false),
+                ),
+              ],
+            ),
+            actions: [
+              TextButton(onPressed: () => Navigator.pop(ctx), child: Text(I18n.t('cancel'))),
+              FilledButton(onPressed: () => Navigator.pop(ctx, choice), child: Text(I18n.t('save'))),
+            ],
+          ),
+        );
+      },
+    );
+    if (achievement == null || !mounted) return;
+    await recordPlanWeek(widget.app, plan, wk, achievement, tr('أسبوع مكتمل', 'Week completed'));
+    if (!mounted) return;
+    setState(() {});
+    showToast(context, tr('تم تسجيل الأسبوع المكتمل', 'Completed week recorded'));
+  }
+
   String _tab = 'myPlans';
 
   @override
@@ -169,6 +218,7 @@ class _FitLifePageState extends State<FitLifePage> {
               done[key] = !isDone;
               widget.app.save();
               setState(() {});
+              _checkWeek(p);
             },
           ),
         ));
@@ -193,9 +243,6 @@ class _FitLifePageState extends State<FitLifePage> {
       _metric(context, tr('التمارين المنجزة', 'Exercises completed'), '$done'),
       const SizedBox(height: 10),
       _metric(context, tr('الأسابيع المكتملة', 'Completed weeks'), '$weeks'),
-      const SizedBox(height: 10),
-      Text(tr('حساب مكافآت الأسابيع المكتملة غير منقول بعد.', 'Weekly completion rewards are not ported yet.'),
-          style: Theme.of(context).textTheme.bodySmall),
     ]);
   }
 
