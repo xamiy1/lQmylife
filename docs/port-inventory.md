@@ -25,13 +25,13 @@ Legend: DONE = ported with the same behavior as the web code I read; PARTIAL = l
 | health-exdb | PARTIAL | the 26-exercise library in both languages (generated from the web data), category filter, search, details. TODO: plan-editor integration and icons |
 | health-weekly-plans | PARTIAL | 120 generated templates (same algorithm as the web), search, level and category filters, preview and add as an editable copy. TODO: plan customisation before adding |
 | health-exercise, health-weight | PARTIAL | today's exercise add/delete/search with the web's fixed seven types in a dropdown (same labels in both languages); weight add 20–300 kg, delete, last change, one-decimal display, recent trend chart (last 8 readings, web's scaling). TODO: none listed for these two pages |
-| health-water, health-sleep | PARTIAL | see page table above (routes water and sleep in main.dart). Water: the web has no seven-day water display (checked renderWater at 4816 and its overrides), so that item is not applicable. Sleep: the web's sleep page awards no points itself; its section points (getSectionPoints case 2, line 1171) are not yet computed in the Dart app |
+| health-water, health-sleep | PARTIAL | see page table above (routes water and sleep in main.dart). Water: the water page (renderWater at 4816 and its override at 4945) has no seven-day view. The seven-day 'Weekly water intake' chart is on the web's health dashboard (routes['health-dashboard'] at 4858), which the Dart HealthDashboardPage (dashboards_page.dart) matches. Sleep: the web's sleep page awards no points itself; its section points (getSectionPoints case 2, line 1171) are not yet computed in the Dart app |
 | study-dashboard | PARTIAL | web layout: progress hero (ring, done/total, remaining, today, last 7 days, weekly sessions), four metrics (subjects, saved grades, grade average, all sessions), five recent sessions, tips card (section 5). CI builds it; not yet run on a device. Web links to the other study pages: not copied (the drawer does that) |
 | study-timer | PARTIAL | countdown (number input 1–1440 min, presets 15/25/45/60) and count up; timer keeps running across pages (global controller); pause and finish save sessions of 5 s or more; 'Stop?' confirm when switching modes while running; rotating study tips every 15 s; shape choice (5 options, approximated with Flutter shapes). Alarm on finish is the system alert plus haptics. NOT ported: the web's custom alarm tones, running tick sounds and their settings (browser audio, excluded from the earlier settings scope). |
 | study-tasks | PARTIAL | search; filter dialog (status, priority, subject); add dialog with subject suggestions, due date picker, priority, customize section (estimate 1–1440, difficulty, type, notes, important); done toggle with completion time; edit (title, subject, due with format check); delete with confirm; subject list capped at 100. |
 | study-grades | PARTIAL | grade calculator with the web's three modes, tab labels and hints; records form (subject, exam, score, total; subject and exam required) and list with delete; new subjects added to the subject list. Web title shows the raw key 'grade_calculator' (missing translation); Dart shows 'حاسبة الدرجات' / 'Grade calculator' instead. |
 | study-chemistry-lab, study-physics-space | PARTIAL | placeholder pages with the web's titles, 'COMING SOON' badge, headings, descriptions and 'In development' footer. Not functional, as in the web |
-| calc | PARTIAL | + - * / and parentheses. TODO: history |
+| calc | DONE | calculator_page.dart ports the web's three modes: basic (± sign toggle, √, ², %, long-press delete), scientific (DEG/RAD/GRAD, sin/cos/tan and inverses, ln, log, √, ∛, |x|, 1/x, π, e, x², x³, xʸ, n!, 10ˣ, eˣ), and the 12-category converter with live conversion and swap. Electrical solver (V, I, R, P) included. Info card for each mode. Sounds are browser-only and not ported. Not run on a device. |
 | pdf-reader, pdf-library | TODO | |
 | html-playground, html-projects | PARTIAL | three-tab editor (HTML, CSS, JS) with auto-save, preview in a WebView (webview_flutter), save up to 50 projects, open, delete, delete all, new project, export to a standalone .html file, import an .html file (splits style and script, same rules as the web). Not ported: the fullscreen button (the web only shows a 'preview disabled' message), the tips card. |
 | reports | PARTIAL | 7 days, 30 days, all. Tasks, habits, water (ml), sleep average, exercise minutes, task completion rate, comparison with the previous period of the same length, activity bars. TODO: custom date range, usage time and quality profile (browser-local in the web app) |
@@ -47,7 +47,7 @@ Sync: Firebase Auth and Firestore via REST (dart:io), same users/{uid} document 
 ## Pages (27)
 | page id | status |
 |---|---|
-| calc | TODO |
+| calc | DONE |
 | contact-vault | PARTIAL |
 | goals | PARTIAL |
 | habits | PARTIAL |
@@ -176,26 +176,26 @@ Sync: Firebase Auth and Firestore via REST (dart:io), same users/{uid} document 
 | 2634 | getTodayDayKey | TODO |
 | 2636 | renderTodayPlan | TODO |
 | 2642 | renderProgress | TODO |
-| 2743 | renderCalcInfo | TODO |
-| 2750 | renderCalcContent | TODO |
-| 2755 | playCalcClick | TODO |
-| 2777 | bindCalcLongDelete | TODO |
-| 2801 | toggleBasicOperandSign | TODO |
-| 2826 | renderBasicCalc | TODO |
-| 2846 | evaluateMathExpression | TODO |
-| 2854 | factorial | TODO |
-| 2855 | prefix | TODO |
-| 2856 | parse | TODO |
-| 2863 | safeEval | TODO |
-| 2865 | renderSciCalc | TODO |
-| 2885 | updateHint | TODO |
-| 2896 | factorial | TODO |
-| 2897 | evalSciExpr | TODO |
-| 2913 | renderConverter | TODO |
-| 2923 | setupUnitConverter | TODO |
-| 2925 | doConvert | TODO |
-| 2932 | convertValue | TODO |
-| 2937 | setupElectricCalc | TODO |
+| 2743 | renderCalcInfo | DONE |
+| 2750 | renderCalcContent | DONE |
+| 2755 | playCalcClick | EXCLUDED (browser sounds) |
+| 2777 | bindCalcLongDelete | DONE |
+| 2801 | toggleBasicOperandSign | DONE |
+| 2826 | renderBasicCalc | DONE |
+| 2846 | evaluateMathExpression | DONE |
+| 2854 | factorial | DONE |
+| 2855 | prefix | DONE |
+| 2856 | parse | DONE |
+| 2863 | safeEval | DONE |
+| 2865 | renderSciCalc | DONE |
+| 2885 | updateHint | DONE |
+| 2896 | factorial | DONE |
+| 2897 | evalSciExpr | DONE |
+| 2913 | renderConverter | DONE |
+| 2923 | setupUnitConverter | DONE |
+| 2925 | doConvert | DONE |
+| 2932 | convertValue | DONE |
+| 2937 | setupElectricCalc | DONE |
 | 2963 | ensureStudyData | TODO |
 | 2972 | formatStudyTime | TODO |
 | 2973 | studyTodayKey | TODO |
