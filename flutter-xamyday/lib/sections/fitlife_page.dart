@@ -285,6 +285,9 @@ class PlanEditorPage extends StatefulWidget {
   State<PlanEditorPage> createState() => _PlanEditorPageState();
 }
 
+// Web DAYS_ICONS: saturday moon, sunday sun, other days calendar.
+IconData _dayIcon(String d) => d == 'saturday' ? Icons.nightlight_round : (d == 'sunday' ? Icons.wb_sunny : Icons.calendar_today);
+
 class _PlanEditorPageState extends State<PlanEditorPage> {
   late final Map<String, dynamic> _draft;
   final TextEditingController _name = TextEditingController();
@@ -406,6 +409,7 @@ class _PlanEditorPageState extends State<PlanEditorPage> {
           Wrap(spacing: 6, runSpacing: 6, children: [
             for (final d in fitDayGridKeys)
               ChoiceChip(
+                avatar: Icon(_dayIcon(d), size: 16),
                 label: Text('${fitDayName(d)} · ${_dayList(d).length}'),
                 selected: _day == d,
                 onSelected: (_) => setState(() {
@@ -415,7 +419,11 @@ class _PlanEditorPageState extends State<PlanEditorPage> {
               ),
           ]),
           const SizedBox(height: 14),
-          Text(fitDayName(_day), style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800)),
+          Row(children: [
+            Icon(_dayIcon(_day), size: 18),
+            const SizedBox(width: 6),
+            Text(fitDayName(_day), style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800)),
+          ]),
           const SizedBox(height: 8),
           Wrap(spacing: 6, runSpacing: 6, children: [
             for (final c in fitCategories())

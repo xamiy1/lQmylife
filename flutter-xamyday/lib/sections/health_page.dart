@@ -396,7 +396,7 @@ class _WaterPageState extends State<WaterPage> {
                 Text(waterUnitText(goal, unit), style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800)),
                 const SizedBox(height: 6),
                 Text(_locked
-                    ? '${tr('يمكن تعديل الهدف بعد: ', 'Goal can be changed after: ')}${unlockAt.day}/${unlockAt.month}/${unlockAt.year} ${_hm(unlockAt)}'
+                    ? '${tr('يمكن تعديل الهدف بعد: ', 'Goal can be changed after: ')}${formatDateTime(unlockAt.millisecondsSinceEpoch)}'
                     : tr('بعد حفظ الهدف يُقفل لمدة 24 ساعة.', 'After saving, the goal is locked for 24 hours.')),
               ],
             ),
