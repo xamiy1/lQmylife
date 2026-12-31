@@ -8,6 +8,7 @@ import '../core/db.dart';
 import '../core/i18n.dart';
 import '../core/util.dart';
 import 'common.dart';
+import 'life_completion.dart';
 
 class GoalsPage extends StatefulWidget {
   const GoalsPage({super.key, required this.app});
@@ -36,19 +37,31 @@ class _GoalsPageState extends State<GoalsPage> {
     showToast(context, I18n.t('goal_added'));
   }
 
-  void _change(Map<String, dynamic> g, int delta) {
+  Future<void> _change(Map<String, dynamic> g, int delta) async {
     final p = ((g['progress'] ?? 0) as num).toInt();
     final next = (p + delta).clamp(0, 100).toInt();
     g['progress'] = next;
-    var badges = <AchBadge>[];
-    if (next >= 100) {
-      badges = recordGoalDone(widget.app.db, g['id'].toString()); // web recordGoalAchievement()
+    // Web: reaching 100 through +10 runs completeLife(). Cancel keeps progress at 100, not done.
+    if (delta > 0 && next >= 100 && g['done'] != true) {
+      final badges = await runLifeCompletion(context, widget.app, lifeTypeForGoal(g), g, () {
+        g['done'] = true;
+        return recordGoalDone(widget.app.db, g['id'].toString()); // web recordGoalAchievement()
+      });
+      widget.app.save();
+      if (!mounted) return;
+      setState(() {});
+      for (final b in badges ?? const <AchBadge>[]) {
+        showToast(context, achievementNoticeText(b));
+      }
+      return;
     }
     widget.app.save();
     setState(() {});
-    for (final b in badges) {
-      showToast(context, achievementNoticeText(b));
-    }
+  }
+
+  Future<void> _achieve(Map<String, dynamic> g) async {
+    await recordLifeAchievementNow(context, widget.app, lifeTypeForGoal(g), g);
+    if (mounted) setState(() {});
   }
 
   Future<void> _delete(Map<String, dynamic> g) async {
@@ -102,6 +115,8 @@ class _GoalsPageState extends State<GoalsPage> {
                         child: Text(g['title'].toString(),
                             style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
                       ),
+                      if (g['done'] == true && g['lifeAchievementId'] == null)
+                        TextButton(onPressed: () => _achieve(g), child: Text(I18n.t('life_achievement_btn'))),
                       IconButton(icon: const Icon(Icons.close), onPressed: () => _delete(g)),
                     ],
                   ),

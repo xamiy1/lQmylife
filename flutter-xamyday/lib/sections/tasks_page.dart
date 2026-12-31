@@ -8,6 +8,7 @@ import '../core/db.dart';
 import '../core/i18n.dart';
 import '../core/util.dart';
 import 'common.dart';
+import 'life_completion.dart';
 
 const List<String> priorityKeys = ['ui', 'un', 'ni', 'nn'];
 
@@ -76,20 +77,31 @@ class _TasksPageState extends State<TasksPage> {
 
   void _toast(String m) => showToast(context, m);
 
-  void _toggle(Map<String, dynamic> task) {
-    task['done'] = !(task['done'] == true);
-    var badges = <AchBadge>[];
+  Future<void> _toggle(Map<String, dynamic> task) async {
     if (task['done'] == true) {
-      task['completedAt'] = DateTime.now().millisecondsSinceEpoch;
-      badges = recordTaskDone(widget.app.db); // web recordTaskAchievement()
-    } else {
+      task['done'] = false;
       task.remove('completedAt');
+      widget.app.save();
+      setState(() {});
+      return;
     }
+    // Web completeLife(): the completion dialog runs first; cancel leaves the task open.
+    final badges = await runLifeCompletion(context, widget.app, 'task', task, () {
+      task['done'] = true;
+      task['completedAt'] = DateTime.now().millisecondsSinceEpoch;
+      return recordTaskDone(widget.app.db); // web recordTaskAchievement()
+    });
+    if (badges == null || !mounted) return;
     widget.app.save();
     setState(() {});
     for (final b in badges) {
       _toast(achievementNoticeText(b));
     }
+  }
+
+  Future<void> _achieve(Map<String, dynamic> task) async {
+    await recordLifeAchievementNow(context, widget.app, 'task', task);
+    if (mounted) setState(() {});
   }
 
   Future<void> _delete(Map<String, dynamic> task) async {
@@ -248,6 +260,8 @@ class _TasksPageState extends State<TasksPage> {
         trailing: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
+            if (done && tk['lifeAchievementId'] == null)
+              TextButton(onPressed: () => _achieve(tk), child: Text(I18n.t('life_achievement_btn'))),
             if (priority != null && priorityKeys.contains(priority))
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),

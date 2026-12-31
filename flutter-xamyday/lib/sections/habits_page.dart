@@ -4,7 +4,10 @@ import '../core/app_state.dart';
 import '../core/db.dart';
 import '../core/i18n.dart';
 import '../core/util.dart';
+import '../core/achievements.dart';
+import '../core/life.dart';
 import 'common.dart';
+import 'life_completion.dart';
 
 class HabitsPage extends StatefulWidget {
   const HabitsPage({super.key, required this.app});
@@ -36,9 +39,17 @@ class _HabitsPageState extends State<HabitsPage> {
   }
 
   // Same streak rule as the web app: done yesterday -> streak+1, else 1.
-  void _toggle(Map<String, dynamic> h) {
+  Future<void> _toggle(Map<String, dynamic> h) async {
     final today = todayKey();
-    if (h['done'] != true) {
+    if (h['done'] == true) {
+      h['done'] = false;
+      h['lastDone'] = null;
+      widget.app.save();
+      setState(() {});
+      return;
+    }
+    // Web completeLife(): the completion dialog runs first; cancel leaves the habit open.
+    final badges = await runLifeCompletion(context, widget.app, 'habits', h, () {
       h['done'] = true;
       if (h['lastDone'] != today) {
         final y = DateTime.now().subtract(const Duration(days: 1));
@@ -47,12 +58,19 @@ class _HabitsPageState extends State<HabitsPage> {
         h['streak'] = h['lastDone'] == yesterday ? streak + 1 : 1;
         h['lastDone'] = today;
       }
-    } else {
-      h['done'] = false;
-      h['lastDone'] = null;
-    }
+      return <AchBadge>[];
+    });
+    if (badges == null || !mounted) return;
     widget.app.save();
     setState(() {});
+    for (final b in badges) {
+      showToast(context, achievementNoticeText(b));
+    }
+  }
+
+  Future<void> _achieve(Map<String, dynamic> h) async {
+    await recordLifeAchievementNow(context, widget.app, 'habits', h);
+    if (mounted) setState(() {});
   }
 
   void _delete(Map<String, dynamic> h) {
@@ -99,6 +117,8 @@ class _HabitsPageState extends State<HabitsPage> {
               trailing: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
+                  if (h['done'] == true && h['lifeAchievementId'] == null)
+                    TextButton(onPressed: () => _achieve(h), child: Text(I18n.t('life_achievement_btn'))),
                   if (((h['streak'] ?? 0) as int) > 1)
                     Chip(label: Text('${h['streak']}')),
                   IconButton(icon: const Icon(Icons.close), onPressed: () => _delete(h)),

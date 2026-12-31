@@ -9,16 +9,17 @@ Legend: DONE = ported with the same behavior as the web code I read; PARTIAL = l
 
 | page id | status | notes |
 |---|---|---|
-| tasks | PARTIAL | priority filter, add with date/time, toggle, delete, search, due status, completion time. Completing a task records the day and unlocks badges (recordTaskAchievement) with a toast. TODO: per-minute due-state refresh, life-completion dialog (web life list page, not ported) |
+| tasks | PARTIAL | priority filter, add with date/time, toggle, delete, search, due status, completion time. Completing a task records the day and unlocks badges (recordTaskAchievement) with a toast. Completion uses the web's completeLife dialog (manual / auto-achievement / normal from lifeCompletionMode; cancel leaves the task open). Achievement button on completed tasks without an achievement. TODO: per-minute due-state refresh, period filter (today/week/month) from the web life list |
 | habits | DONE | add, toggle, streak rule (yesterday +1, else 1), delete, search |
 | notes | DONE | add, delete with confirm, search |
-| goals | PARTIAL | add, +10%/-10%, delete, search. Reaching 100% records the goal and unlocks badges (recordGoalAchievement). TODO: life-completion dialog (web life list page, not ported) |
+| goals | PARTIAL | add, +10%/-10%, delete, search. Reaching 100% records the goal and unlocks badges (recordGoalAchievement). Completion dialog as for tasks; reaching 100% via +10% runs it (cancel keeps progress at 100, not done, as the web does). Achievement button on completed goals. TODO: period filter from the web life list |
 | water | PARTIAL | intake add (ml or L), today's log with delete, daily goal 250–10000 ml with 24h lock, extra-reward units (10 pts per full 500 ml above goal), completion dialog (achievement 50 pts or normal 20 pts), reversal on delete, rollback if the points update fails. Points use the wallet in lib/core/rewards.dart. TODO: last-7-day water display |
 | sleep | PARTIAL | today's hours (0.5–24), 7-day bar chart and recorded average, sleep target 4–12 (default 8). TODO: sleep reward points if any |
 | home | PARTIAL | 4 of 7 cards (tasks, habits, notes, goals). TODO: health cards (water, sleep), study, reports, project lab cards, progress panel |
 | account | PARTIAL | username (saved locally), sign-in status, sync status and sync now, password reset email (Cloud.sendPasswordReset), reset data, logout (keeps local data). TODO: profile fields (job, education, bio), local profile switch, usage stats |
 | settings | PARTIAL | language, dark mode, general (country, region, health day start, water unit), completion behaviour (lifeCompletionMode, lifeNormalPoints), levels and points summary, backup export and import in the web's mylife-backup format (schemaVersion 1, 25 MB limit, pre-restore copy, auth kept). Sounds, animations and quality profile are browser-only and excluded. TODO: CI verification of the file_selector and path_provider backup flow on device |
 | life-organizing | PARTIAL | overview from the web's final routes['life-organizing'] (life-app/index.html 4632): task progress, six stats, task status, top 3 upcoming dated tasks, top 3 recent notes. Web's high-priority count is always 0 because PRIORITY_KEYS does not match 'high'; the port copies that on purpose and is commented. TODO: CI verification |
+| habits | PARTIAL | daily check with the web streak rule; completion dialog (completeLife) and achievement button. TODO: period filter from the web life list |
 | health-dashboard | PARTIAL | water %, sleep, today's exercise, last weight, active FitLife plan count. TODO: FitLife completed weeks, life achievements count |
 | health-fitlife | PARTIAL | plans (create, activate, delete), plan days with exercises (add, remove), today's checklist, progress counts. TODO: 120 ready templates, exercise library, weekly completion points and dialogs |
 | health-exdb | PARTIAL | the 26-exercise library in both languages (generated from the web data), category filter, search, details. TODO: plan-editor integration and icons |
@@ -47,7 +48,7 @@ Sync: Firebase Auth and Firestore via REST (dart:io), same users/{uid} document 
 | calc | TODO |
 | contact-vault | PARTIAL |
 | goals | PARTIAL |
-| habits | TODO |
+| habits | PARTIAL |
 | health-dashboard | TODO |
 | health-exdb | TODO |
 | health-exercise | TODO |
