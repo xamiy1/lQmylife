@@ -47,6 +47,18 @@ Map<String, dynamic> normalizeDb(Map<String, dynamic> raw) {
       raw[key] = value;
     }
   });
+  // Web load rule (life-app/index.html, data load): section 3 no longer exists, and
+  // section 4 (reports) always brings section 10 (calculator) along. Only applied on
+  // load and restore, as on the web; the settings toggle does not add section 10.
+  final prefs = raw['preferences'];
+  if (prefs is Map && prefs['sections'] is List) {
+    final ids = (prefs['sections'] as List)
+        .map((e) => e is num ? e.toInt() : int.tryParse(e.toString()) ?? -1)
+        .where((e) => e > 0 && e != 3)
+        .toList();
+    if (ids.contains(4) && !ids.contains(10)) ids.add(10);
+    prefs['sections'] = ids;
+  }
   return raw;
 }
 

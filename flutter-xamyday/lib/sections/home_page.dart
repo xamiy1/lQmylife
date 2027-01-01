@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../core/clock.dart';
 import '../core/app_state.dart';
 import '../core/i18n.dart';
+import '../core/util.dart';
 import 'health_page.dart' show tr, healthDayKey, waterUnitText;
 
 /// Home dashboard, ported from the web's routes.home: hero with task ring and totals, seven control-panel
@@ -43,9 +44,13 @@ class HomePage extends StatelessWidget {
     return tr('مساء هادئ', 'Have a peaceful evening');
   }
 
+  /// Web hero date: arDate(getDisplayNow()). 'auto' gives the long form with a two-digit day;
+  /// dmy, mdy and ymd give the numeric forms of the date-format setting.
   static String _dateLabel(DateTime d) {
-    if (I18n.ar) return '${_weekdaysAr[d.weekday - 1]}، ${d.day} ${_monthsAr[d.month - 1]} ${d.year}';
-    return '${_weekdaysEn[d.weekday - 1]}, ${d.day} ${_monthsEn[d.month - 1]} ${d.year}';
+    if (dateFormatPref != 'auto') return formatDateOnly(d);
+    final day = d.day.toString().padLeft(2, '0');
+    if (I18n.ar) return '${_weekdaysAr[d.weekday - 1]}، $day ${_monthsAr[d.month - 1]} ${d.year}';
+    return '${_weekdaysEn[d.weekday - 1]}, $day ${_monthsEn[d.month - 1]} ${d.year}';
   }
 
   @override
