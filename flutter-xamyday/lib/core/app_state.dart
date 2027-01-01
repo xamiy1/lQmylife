@@ -73,15 +73,29 @@ class AppState extends ChangeNotifier {
       final s = create
           ? await Cloud.signUp(email, password)
           : await Cloud.signIn(email, password);
-      session = s;
-      db['auth'] = {'username': (db['auth'] as Map)['username'] ?? '', 'isLoggedIn': true, 'email': s.email, 'uid': s.uid};
-      await Store.writeSession(s.toJson());
-      await pullFromCloud();
-      notifyListeners();
-      return null;
+      return _finishSignIn(s);
     } on CloudException catch (e) {
       return _friendly(e.message);
     }
+  }
+
+  /// Google sign-in through the browser (Supabase OAuth).
+  Future<String?> signInWithGoogle() async {
+    try {
+      return _finishSignIn(await Cloud.signInWithGoogle());
+    } on CloudException catch (e) {
+      if (e.message == 'GOOGLE_CANCELLED') return null;
+      return _friendly(e.message);
+    }
+  }
+
+  Future<String?> _finishSignIn(CloudSession s) async {
+    session = s;
+    db['auth'] = {'username': (db['auth'] as Map)['username'] ?? '', 'isLoggedIn': true, 'email': s.email, 'uid': s.uid};
+    await Store.writeSession(s.toJson());
+    await pullFromCloud();
+    notifyListeners();
+    return null;
   }
 
   /// Keeps local data and the cloud copy identical after sign-in.
@@ -159,6 +173,15 @@ class AppState extends ChangeNotifier {
       return I18n.ar ? 'البريد أو كلمة المرور غير صحيحة' : 'Wrong email or password';
     }
     if (code.contains('WEAK_PASSWORD')) return I18n.t('validation_password');
+    if (code == 'EMAIL_NOT_CONFIRMED') {
+      return I18n.ar ? 'تم إنشاء الحساب، أكّد بريدك الإلكتروني ثم سجّل الدخول' : 'Account created. Confirm your email, then sign in';
+    }
+    if (code == 'RATE_LIMITED') {
+      return I18n.ar ? 'محاولات كثيرة، حاول بعد قليل' : 'Too many attempts. Try again shortly';
+    }
+    if (code == 'GOOGLE_TIMEOUT' || code == 'GOOGLE_FAILED' || code == 'GOOGLE_UNAVAILABLE') {
+      return I18n.ar ? 'تعذر تسجيل الدخول بـ Google' : 'Google sign-in failed';
+    }
     if (code.contains('INVALID_EMAIL')) return I18n.t('validation_email');
     return code;
   }

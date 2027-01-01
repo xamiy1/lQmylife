@@ -154,6 +154,14 @@ class _LoginPageState extends State<LoginPage> {
     if (err != null) showToast(context, err);
   }
 
+  Future<void> _signInGoogle() async {
+    setState(() => _busy = true);
+    final err = await appState.signInWithGoogle();
+    if (!mounted) return;
+    setState(() => _busy = false);
+    if (err != null) showToast(context, err);
+  }
+
   Future<void> _reset() async {
     final email = _email.text.trim();
     if (!email.contains('@')) return showToast(context, I18n.t('validation_email'));
@@ -197,6 +205,11 @@ class _LoginPageState extends State<LoginPage> {
             TextButton(
               onPressed: () => setState(() => _create = !_create),
               child: Text(_create ? I18n.t('sign_in') : I18n.t('sign_up')),
+            ),
+            const SizedBox(height: 8),
+            OutlinedButton(
+              onPressed: _busy ? null : _signInGoogle,
+              child: Text(I18n.t('continue_google')),
             ),
             TextButton(onPressed: _reset, child: Text(I18n.t('forgot_password'))),
             const SizedBox(height: 12),

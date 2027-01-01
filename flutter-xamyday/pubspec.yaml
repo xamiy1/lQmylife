@@ -1,5 +1,5 @@
 name: xamyday
-description: xamyday - personal organizer (Dart port of the web app). Uses external packages only for PDF (generation and viewing), file access, sharing, the HTML preview WebView and time zones (app clock); no custom native channels.
+description: xamyday - personal organizer (Dart port of the web app). Uses external packages only for PDF (generation and viewing), file access, sharing, the HTML preview WebView and time zones (app clock). Native code is limited to MainActivity (app files directory, and the browser hand-off for Google sign-in).
 publish_to: 'none'
 version: 1.0.0+1
 

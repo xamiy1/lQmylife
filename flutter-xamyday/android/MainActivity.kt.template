@@ -1,12 +1,35 @@
 package __PACKAGE__
 
+import android.content.Intent
+import android.net.Uri
+import android.os.Bundle
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
 
-// Built into the app (not a plugin): gives Dart the app files directory,
-// which the local data store needs.
+// Built into the app (not a plugin). Gives Dart the app files directory (local
+// data store) and the browser hand-off for Google sign-in (xamyday://auth-callback).
 class MainActivity : FlutterActivity() {
+    private var authLink: String? = null
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        rememberAuthLink(intent)
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        rememberAuthLink(intent)
+    }
+
+    private fun rememberAuthLink(i: Intent?) {
+        val data = i?.data ?: return
+        if (data.scheme == "xamyday" && data.host == "auth-callback") {
+            authLink = data.toString()
+        }
+    }
+
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "xamyday/platform")
@@ -15,6 +38,30 @@ class MainActivity : FlutterActivity() {
                     result.success(filesDir.absolutePath)
                 } else {
                     result.notImplemented()
+                }
+            }
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "xamyday/auth")
+            .setMethodCallHandler { call, result ->
+                when (call.method) {
+                    "openUrl" -> {
+                        val url = call.arguments as? String
+                        if (url == null) {
+                            result.error("BAD_URL", "Missing URL", null)
+                        } else {
+                            try {
+                                startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                                result.success(null)
+                            } catch (e: Exception) {
+                                result.error("NO_BROWSER", e.message, null)
+                            }
+                        }
+                    }
+                    "takeAuthLink" -> {
+                        val link = authLink
+                        authLink = null
+                        result.success(link)
+                    }
+                    else -> result.notImplemented()
                 }
             }
     }
