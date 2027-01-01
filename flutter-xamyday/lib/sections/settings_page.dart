@@ -57,6 +57,9 @@ class _SettingsPageState extends State<SettingsPage> {
   late String _completionMode;
   late int _normalPoints;
   late String _tableStyle;
+  late String _weekStart;
+  late String _dateFormat;
+  late String _taskView;
 
   @override
   void initState() {
@@ -70,6 +73,12 @@ class _SettingsPageState extends State<SettingsPage> {
     _normalPoints = p['lifeNormalPoints'] == 20 ? 20 : 10;
     final ts = (p['tableStyle'] ?? 'default').toString();
     _tableStyle = const ['default', 'striped', 'bordered'].contains(ts) ? ts : 'default';
+    final ws = (p['weekStart'] ?? 'sunday').toString();
+    _weekStart = const ['sunday', 'monday', 'saturday'].contains(ws) ? ws : 'sunday';
+    final df = (p['dateFormat'] ?? 'auto').toString();
+    _dateFormat = const ['auto', 'dmy', 'mdy', 'ymd'].contains(df) ? df : 'auto';
+    final tv = (p['taskView'] ?? 'list').toString();
+    _taskView = const ['list', 'compact', 'grid'].contains(tv) ? tv : 'list';
   }
 
   @override
@@ -88,6 +97,9 @@ class _SettingsPageState extends State<SettingsPage> {
     p['lifeCompletionMode'] = _completionMode;
     p['lifeNormalPoints'] = _normalPoints;
     p['tableStyle'] = _tableStyle;
+    p['weekStart'] = _weekStart;
+    p['dateFormat'] = _dateFormat;
+    p['taskView'] = _taskView;
     widget.app.save();
     showToast(context, I18n.t('set_saved'));
   }
@@ -260,6 +272,47 @@ class _SettingsPageState extends State<SettingsPage> {
                       DropdownMenuItem(value: 'bordered', child: Text(I18n.t('table_bordered'))),
                     ],
                     onChanged: (v) => setState(() => _tableStyle = v ?? 'default'),
+                  ),
+                ),
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: Text(I18n.t('week_start')),
+                  trailing: DropdownButton<String>(
+                    value: _weekStart,
+                    items: [
+                      DropdownMenuItem(value: 'sunday', child: Text(I18n.t('week_sunday'))),
+                      DropdownMenuItem(value: 'monday', child: Text(I18n.t('week_monday'))),
+                      DropdownMenuItem(value: 'saturday', child: Text(I18n.t('week_saturday'))),
+                    ],
+                    onChanged: (v) => setState(() => _weekStart = v ?? 'sunday'),
+                  ),
+                ),
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: Text(I18n.t('date_format')),
+                  trailing: DropdownButton<String>(
+                    value: _dateFormat,
+                    items: [
+                      DropdownMenuItem(value: 'auto', child: Text(I18n.t('date_auto'))),
+                      const DropdownMenuItem(value: 'dmy', child: Text('DD/MM/YYYY')),
+                      const DropdownMenuItem(value: 'mdy', child: Text('MM/DD/YYYY')),
+                      const DropdownMenuItem(value: 'ymd', child: Text('YYYY-MM-DD')),
+                    ],
+                    onChanged: (v) => setState(() => _dateFormat = v ?? 'auto'),
+                  ),
+                ),
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: Text(I18n.t('task_view')),
+                  subtitle: Text(I18n.t('task_view_sub')),
+                  trailing: DropdownButton<String>(
+                    value: _taskView,
+                    items: [
+                      DropdownMenuItem(value: 'list', child: Text(I18n.t('task_list'))),
+                      DropdownMenuItem(value: 'compact', child: Text(I18n.t('task_compact'))),
+                      DropdownMenuItem(value: 'grid', child: Text(I18n.t('task_grid'))),
+                    ],
+                    onChanged: (v) => setState(() => _taskView = v ?? 'list'),
                   ),
                 ),
                 FilledButton(onPressed: _saveGeneral, child: Text(I18n.t('save'))),

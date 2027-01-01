@@ -6,6 +6,7 @@ import 'cloud.dart';
 import 'db.dart';
 import 'i18n.dart';
 import 'store.dart';
+import 'util.dart';
 
 /// Holds the whole app data (same DB shape as the web app), saves it locally
 /// on every change and pushes it to the cloud when signed in.
@@ -20,6 +21,7 @@ class AppState extends ChangeNotifier {
   Future<void> load() async {
     final saved = await Store.readDb();
     if (saved != null) db = normalizeDb(saved);
+    _syncDateFormat();
     I18n.lang = (db['preferences'] is Map && (db['preferences'] as Map)['language'] is String)
         ? (db['preferences'] as Map)['language'] as String
         : 'ar';
@@ -40,7 +42,13 @@ class AppState extends ChangeNotifier {
   }
 
   /// Saves locally right away and schedules a cloud push.
+  void _syncDateFormat() {
+    final p = db['preferences'];
+    dateFormatPref = (p is Map && p['dateFormat'] is String) ? p['dateFormat'] as String : 'auto';
+  }
+
   void save() {
+    _syncDateFormat();
     Store.writeDb(db);
     if (session != null) {
       _pushTimer?.cancel();

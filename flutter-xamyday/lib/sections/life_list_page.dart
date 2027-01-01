@@ -116,6 +116,12 @@ class _LifeListPageState extends State<LifeListPage> {
   String _query = '';
   String _period = 'all';
 
+  /// Web body.tasks-compact: applies to every .item row (padding 9px 14px, smaller checks, 6px gaps).
+  bool get _compact {
+    final p = widget.app.db['preferences'];
+    return p is Map && p['taskView'] == 'compact';
+  }
+
   void _save() {
     widget.app.save();
     setState(() {});
@@ -192,7 +198,9 @@ class _LifeListPageState extends State<LifeListPage> {
     final recorded = _str(x['lifeAchievementId']).isNotEmpty;
     final extra = _extraLine(x);
     final scheme = Theme.of(context).colorScheme;
+    final compact = _compact;
     return Card(
+      margin: compact ? const EdgeInsets.symmetric(vertical: 3, horizontal: 4) : null,
       color: done ? scheme.primary.withValues(alpha: 0.07) : null,
       shape: done
           ? RoundedRectangleBorder(
@@ -201,10 +209,13 @@ class _LifeListPageState extends State<LifeListPage> {
             )
           : null,
       child: Padding(
-        padding: const EdgeInsets.all(4),
+        padding: compact ? const EdgeInsets.symmetric(horizontal: 14, vertical: 9) : const EdgeInsets.all(4),
         child: Row(
           children: [
-            if (type != 'notes') Checkbox(value: done, onChanged: (_) => _toggle(x)),
+            if (type != 'notes')
+              compact
+                  ? Transform.scale(scale: 0.85, child: Checkbox(value: done, onChanged: (_) => _toggle(x)))
+                  : Checkbox(value: done, onChanged: (_) => _toggle(x)),
             Expanded(
               child: Padding(
                 padding: const EdgeInsets.symmetric(vertical: 8),

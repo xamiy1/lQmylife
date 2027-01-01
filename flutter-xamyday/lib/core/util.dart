@@ -46,7 +46,20 @@ String formatDuration(int ms, bool ar) {
   return parts.join(' ');
 }
 
+/// Web preferences.dateFormat: 'auto', 'dmy', 'mdy' or 'ymd'. AppState keeps it in sync with the db.
+String dateFormatPref = 'auto';
+
+/// Date and time. 'auto' and 'dmy' give DD/MM/YYYY (the Dart app's existing output);
+/// 'mdy' gives MM/DD/YYYY and 'ymd' gives YYYY-MM-DD, as in the web settings.
 String formatDateTime(int ts) {
   final d = DateTime.fromMillisecondsSinceEpoch(ts);
-  return '${_two(d.day)}/${_two(d.month)}/${d.year} ${_two(d.hour)}:${_two(d.minute)}';
+  final dd = _two(d.day);
+  final mm = _two(d.month);
+  final yyyy = '${d.year}';
+  final date = switch (dateFormatPref) {
+    'mdy' => '$mm/$dd/$yyyy',
+    'ymd' => '$yyyy-$mm-$dd',
+    _ => '$dd/$mm/$yyyy',
+  };
+  return '$date ${_two(d.hour)}:${_two(d.minute)}';
 }
