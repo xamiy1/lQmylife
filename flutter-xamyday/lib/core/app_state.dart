@@ -73,7 +73,7 @@ class AppState extends ChangeNotifier {
       final s = create
           ? await Cloud.signUp(email, password)
           : await Cloud.signIn(email, password);
-      return _finishSignIn(s);
+      return await _finishSignIn(s);
     } on CloudException catch (e) {
       return _friendly(e.message);
     }
@@ -82,7 +82,7 @@ class AppState extends ChangeNotifier {
   /// Google sign-in through the browser (Supabase OAuth).
   Future<String?> signInWithGoogle() async {
     try {
-      return _finishSignIn(await Cloud.signInWithGoogle());
+      return await _finishSignIn(await Cloud.signInWithGoogle());
     } on CloudException catch (e) {
       if (e.message == 'GOOGLE_CANCELLED') return null;
       return _friendly(e.message);
