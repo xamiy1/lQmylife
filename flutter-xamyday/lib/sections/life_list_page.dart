@@ -338,16 +338,23 @@ class _LifeListPageState extends State<LifeListPage> {
     }
 
     // Web: customization is kept, and description/category come from it.
-    final cust = Map<String, dynamic>.from((x['customization'] as Map?) ?? <String, dynamic>{});
+    final cust = Map<String, dynamic>.from((values['customization'] as Map?) ?? <String, dynamic>{});
     x['customization'] = cust;
     x['description'] = _str(cust['description']);
     x['category'] = _str(cust['category']);
+    // Web renderList save: type-specific values copied from the customisation.
+    if (type == 'tasks') {
+      if (_str(cust['duration']).isNotEmpty) x['duration'] = max<num>(1, _numOf(cust['duration']));
+      if (_str(cust['repeat']).isNotEmpty) x['repeat'] = cust['repeat'];
+    }
     if (type == 'habits') {
       final f = _str(cust['frequency']);
       x['frequency'] = f.isNotEmpty
           ? f
           : (_str(x['frequency']).isNotEmpty ? x['frequency'] : 'daily');
+      if (_str(cust['weeklyTarget']).isNotEmpty) x['weeklyTarget'] = _numOf(cust['weeklyTarget']);
     }
+    if (type == 'goals' && _str(cust['targetDate']).isNotEmpty) x['targetDate'] = cust['targetDate'];
 
     if (existing == null) {
       x['id'] = uid();
@@ -363,8 +370,157 @@ class _LifeListPageState extends State<LifeListPage> {
   }
 }
 
-/// Add / edit dialog. Holds the basic fields of the web form. Returns the values on Save;
-/// the list page applies them. The web's advanced customisation section is not ported yet.
+/// One field of the web's advanced customisation (life-app/index.html renderList addForm).
+class _Fld {
+  const _Fld(this.key, this.kind, this.ar, this.en, {this.lines = 1, this.opts = const []});
+  final String key;
+
+  /// text | num | url | date | time | area (multi-line) | select
+  final String kind;
+  final String ar;
+  final String en;
+  final int lines;
+
+  /// select options: [value, ar label, en label].
+  final List<List<String>> opts;
+
+  String get label => I18n.ar ? ar : en;
+}
+
+const _commonFields = <_Fld>[
+  _Fld('category', 'text', 'التصنيف', 'Category'),
+  _Fld('tags', 'text', 'وسوم مفصولة بفواصل', 'Tags (comma separated)'),
+  _Fld('area', 'select', 'مجال الحياة', 'Life area', opts: [
+    ['personal', 'شخصي', 'Personal'],
+    ['work', 'عمل', 'Work'],
+    ['study', 'دراسة', 'Study'],
+    ['health', 'صحة', 'Health'],
+    ['family', 'عائلة', 'Family'],
+    ['other', 'أخرى', 'Other'],
+  ]),
+  _Fld('importance', 'select', 'الأهمية', 'Importance', opts: [
+    ['low', 'منخفضة', 'Low'],
+    ['medium', 'متوسطة', 'Medium'],
+    ['high', 'عالية', 'High'],
+    ['critical', 'حرجة', 'Critical'],
+  ]),
+  _Fld('energy', 'select', 'مستوى الطاقة المطلوب', 'Required energy', opts: [
+    ['low', 'منخفض', 'Low'],
+    ['medium', 'متوسط', 'Medium'],
+    ['high', 'مرتفع', 'High'],
+  ]),
+  _Fld('context', 'select', 'سياق التنفيذ', 'Context', opts: [
+    ['home', 'المنزل', 'Home'],
+    ['office', 'العمل', 'Office'],
+    ['outside', 'خارج المنزل', 'Outside'],
+    ['computer', 'على الحاسوب', 'Computer'],
+    ['phone', 'على الهاتف', 'Phone'],
+    ['anywhere', 'أي مكان', 'Anywhere'],
+  ]),
+  _Fld('startDate', 'date', 'تاريخ البدء', 'Start date'),
+  _Fld('endDate', 'date', 'تاريخ الانتهاء المستهدف', 'Target date'),
+  _Fld('reminder', 'text', 'موعد التذكير', 'Reminder'),
+  _Fld('location', 'text', 'المكان', 'Location'),
+  _Fld('estimatedCost', 'num', 'التكلفة التقديرية', 'Estimated cost'),
+  _Fld('referenceUrl', 'url', 'رابط مرجعي', 'Reference URL'),
+  _Fld('color', 'text', 'لون مخصص (اسم أو HEX)', 'Custom colour'),
+  _Fld('icon', 'text', 'رمز مخصص (Emoji)', 'Custom icon'),
+  _Fld('description', 'area', 'وصف تفصيلي', 'Detailed description', lines: 4),
+  _Fld('notes', 'area', 'ملاحظات إضافية', 'Additional notes', lines: 3),
+  _Fld('successCriteria', 'area', 'معايير النجاح', 'Success criteria', lines: 3),
+  _Fld('resources', 'area', 'الموارد المطلوبة', 'Required resources', lines: 3),
+];
+
+List<_Fld> _specificFields(String type) {
+  switch (type) {
+    case 'tasks':
+      return const [
+        _Fld('duration', 'num', 'المدة المتوقعة بالدقائق', 'Estimated duration (minutes)'),
+        _Fld('bufferMinutes', 'num', 'وقت احتياطي بالدقائق', 'Buffer time (minutes)'),
+        _Fld('repeat', 'select', 'التكرار', 'Repeat', opts: [
+          ['none', 'بدون تكرار', 'No repeat'],
+          ['daily', 'يومياً', 'Daily'],
+          ['weekdays', 'أيام العمل', 'Weekdays'],
+          ['weekly', 'أسبوعياً', 'Weekly'],
+          ['monthly', 'شهرياً', 'Monthly'],
+          ['yearly', 'سنوياً', 'Yearly'],
+        ]),
+        _Fld('taskStatus', 'select', 'الحالة الأولية', 'Initial status', opts: [
+          ['not-started', 'لم تبدأ', 'Not started'],
+          ['in-progress', 'قيد التنفيذ', 'In progress'],
+          ['waiting', 'بانتظار شيء', 'Waiting'],
+          ['delegated', 'مفوّضة', 'Delegated'],
+        ]),
+        _Fld('estimatedEffort', 'select', 'الجهد', 'Effort', opts: [
+          ['small', 'بسيط', 'Small'],
+          ['medium', 'متوسط', 'Medium'],
+          ['large', 'كبير', 'Large'],
+        ]),
+        _Fld('timeBlock', 'text', 'الفترة المفضلة', 'Preferred time'),
+        _Fld('checklist', 'area', 'قائمة خطوات فرعية (كل خطوة في سطر)', 'Subtask checklist (one per line)', lines: 5),
+        _Fld('dependencies', 'area', 'المهام أو المتطلبات السابقة', 'Dependencies', lines: 3),
+        _Fld('delegatedTo', 'area', 'الشخص المسؤول أو المفوّض إليه', 'Assigned/delegated person', lines: 2),
+      ];
+    case 'habits':
+      return const [
+        _Fld('frequency', 'select', 'التكرار', 'Frequency', opts: [
+          ['daily', 'يومياً', 'Daily'],
+          ['weekdays', 'أيام العمل', 'Weekdays'],
+          ['weekly', 'أسبوعياً', 'Weekly'],
+          ['weekends', 'عطلة نهاية الأسبوع', 'Weekends'],
+          ['custom', 'مخصص', 'Custom'],
+        ]),
+        _Fld('weeklyTarget', 'num', 'عدد مرات التنفيذ أسبوعياً', 'Times per week'),
+        _Fld('habitTime', 'time', 'الوقت المفضل', 'Preferred time'),
+        _Fld('minimumTarget', 'text', 'الحد الأدنى اليومي', 'Minimum daily target'),
+        _Fld('targetValue', 'num', 'القيمة المستهدفة', 'Target value'),
+        _Fld('unit', 'text', 'وحدة القياس', 'Tracking unit'),
+        _Fld('difficulty', 'select', 'مستوى الصعوبة', 'Difficulty', opts: [
+          ['easy', 'سهل', 'Easy'],
+          ['medium', 'متوسط', 'Medium'],
+          ['hard', 'صعب', 'Hard'],
+        ]),
+        _Fld('tracking', 'select', 'طريقة التتبع', 'Tracking method', opts: [
+          ['boolean', 'تم / لم يتم', 'Done / not done'],
+          ['quantity', 'كمية أو عدد', 'Quantity'],
+          ['duration', 'مدة زمنية', 'Duration'],
+        ]),
+        _Fld('habitStartDate', 'date', 'تاريخ بدء العادة', 'Habit start date'),
+        _Fld('habitEndDate', 'date', 'تاريخ المراجعة', 'Review date'),
+        _Fld('trigger', 'area', 'المحفّز أو الإشارة التي تذكّرك بالعادة', 'Trigger/cue', lines: 2),
+        _Fld('routine', 'area', 'خطوات تنفيذ العادة', 'Routine steps', lines: 3),
+        _Fld('reward', 'area', 'المكافأة بعد الالتزام', 'Reward for consistency', lines: 2),
+        _Fld('obstacles', 'area', 'العوائق المتوقعة وخطة التعامل معها', 'Expected obstacles and response plan', lines: 3),
+      ];
+    case 'goals':
+      return const [
+        _Fld('goalHorizon', 'select', 'الأفق الزمني', 'Time horizon', opts: [
+          ['short', 'قصير المدى', 'Short term'],
+          ['medium', 'متوسط المدى', 'Medium term'],
+          ['long', 'طويل المدى', 'Long term'],
+        ]),
+        _Fld('targetDate', 'date', 'التاريخ المستهدف', 'Target date'),
+        _Fld('startDateGoal', 'date', 'تاريخ البدء', 'Start date'),
+        _Fld('metric', 'text', 'مؤشر قياس التقدم', 'Progress metric'),
+        _Fld('targetValue', 'num', 'القيمة النهائية المستهدفة', 'Target value'),
+        _Fld('currentValue', 'num', 'القيمة الحالية', 'Current value'),
+        _Fld('unit', 'text', 'وحدة القياس', 'Unit'),
+        _Fld('team', 'text', 'الفريق أو المشاركون', 'Team / collaborators'),
+        _Fld('reviewDate', 'date', 'موعد المراجعة الدورية', 'Review date'),
+        _Fld('milestoneDate', 'date', 'موعد المرحلة القادمة', 'Next milestone date'),
+        _Fld('milestones', 'area', 'المراحل الرئيسية (كل مرحلة في سطر)', 'Milestones (one per line)', lines: 5),
+        _Fld('nextActions', 'area', 'الخطوات التالية', 'Next actions', lines: 3),
+        _Fld('risks', 'area', 'المخاطر والعوائق المحتملة', 'Risks and blockers', lines: 3),
+        _Fld('successCriteria', 'area', 'كيف ستعرف أن الهدف تحقق؟', 'How will success be measured?', lines: 3),
+        _Fld('stakeholders', 'area', 'الأطراف المعنية', 'Stakeholders', lines: 2),
+      ];
+    default:
+      return const [];
+  }
+}
+
+/// Add / edit dialog: the web modal. Basic fields, then the collapsible advanced customisation.
+/// Returns the values on Save; the list page applies them.
 class _LifeItemDialog extends StatefulWidget {
   const _LifeItemDialog({required this.type, this.existing});
   final String type;
@@ -381,6 +537,13 @@ class _LifeItemDialogState extends State<_LifeItemDialog> {
   TimeOfDay? _time;
   String _goalType = 'goal';
 
+  /// Shared controllers and values per customisation key (the web reads each key from the modal).
+  final Map<String, TextEditingController> _ctl = {};
+  final Map<String, String> _vals = {};
+
+  List<_Fld> get _common => _commonFields;
+  List<_Fld> get _specific => _specificFields(widget.type);
+
   @override
   void initState() {
     super.initState();
@@ -394,13 +557,40 @@ class _LifeItemDialogState extends State<_LifeItemDialog> {
       _time = TimeOfDay.fromDateTime(_date!);
     }
     _goalType = x['type'] == 'project' ? 'project' : 'goal';
+
+    // Web prefill: customisation first, then the legacy top-level field of the same name.
+    final cust = (x['customization'] as Map?) ?? const {};
+    final legacy = <String, Object?>{
+      'category': x['category'],
+      'description': x['description'],
+      'notes': x['notes'],
+      'duration': x['duration'],
+      'frequency': x['frequency'],
+      'targetDate': x['targetDate'],
+    };
+    for (final f in [..._common, ..._specific]) {
+      final v = cust[f.key] ?? legacy[f.key];
+      final text = v == null ? '' : v.toString();
+      if (f.kind == 'date' || f.kind == 'time' || f.kind == 'select') {
+        _vals[f.key] = text;
+      } else {
+        _ctl.putIfAbsent(f.key, () => TextEditingController(text: text));
+      }
+    }
   }
 
   @override
   void dispose() {
     _text.dispose();
+    for (final c in _ctl.values) {
+      c.dispose();
+    }
     super.dispose();
   }
+
+  String _valueOf(_Fld f) => f.kind == 'date' || f.kind == 'time' || f.kind == 'select'
+      ? (_vals[f.key] ?? '')
+      : (_ctl[f.key]?.text ?? '');
 
   String _fieldLabel() {
     switch (widget.type) {
@@ -424,18 +614,121 @@ class _LifeItemDialogState extends State<_LifeItemDialog> {
       final t = _time ?? const TimeOfDay(hour: 23, minute: 59);
       dueAt = DateTime(_date!.year, _date!.month, _date!.day, t.hour, t.minute).millisecondsSinceEpoch;
     }
+    // Web: customisation keeps its other keys; each field in the form is set, or removed when empty.
+    final cust = Map<String, dynamic>.from((widget.existing?['customization'] as Map?) ?? <String, dynamic>{});
+    for (final f in [..._common, ..._specific]) {
+      final v = _valueOf(f).trim();
+      if (v.isEmpty) {
+        cust.remove(f.key);
+      } else {
+        cust[f.key] = v;
+      }
+    }
     Navigator.pop(context, {
       'text': text,
       'priority': _priority,
       'dueAt': dueAt,
       'goalType': _goalType,
+      'customization': cust,
     });
   }
+
+  Future<void> _pickDate(_Fld f) async {
+    final cur = DateTime.tryParse(_vals[f.key] ?? '');
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: cur ?? DateTime.now(),
+      firstDate: DateTime(1900),
+      lastDate: DateTime(2100),
+    );
+    if (picked != null) {
+      setState(() => _vals[f.key] = '${picked.year}-${_two(picked.month)}-${_two(picked.day)}');
+    }
+  }
+
+  Future<void> _pickTime(_Fld f) async {
+    final parts = (_vals[f.key] ?? '').split(':');
+    final initial = parts.length == 2 && int.tryParse(parts[0]) != null && int.tryParse(parts[1]) != null
+        ? TimeOfDay(hour: int.parse(parts[0]), minute: int.parse(parts[1]))
+        : const TimeOfDay(hour: 9, minute: 0);
+    final picked = await showTimePicker(context: context, initialTime: initial);
+    if (picked != null) {
+      setState(() => _vals[f.key] = '${_two(picked.hour)}:${_two(picked.minute)}');
+    }
+  }
+
+  Widget _advField(_Fld f) {
+    switch (f.kind) {
+      case 'select':
+        return InputDecorator(
+          decoration: InputDecoration(labelText: f.label, border: const OutlineInputBorder()),
+          child: DropdownButtonHideUnderline(
+            child: DropdownButton<String>(
+              // A stored value outside the options (legacy data) shows as "Not set" instead of failing.
+              value: f.opts.any((o) => o[0] == (_vals[f.key] ?? '')) ? _vals[f.key] : '',
+              isExpanded: true,
+              items: [
+                DropdownMenuItem(value: '', child: Text(I18n.ar ? 'بدون تحديد' : 'Not set')),
+                for (final o in f.opts) DropdownMenuItem(value: o[0], child: Text(I18n.ar ? o[1] : o[2])),
+              ],
+              onChanged: (v) => setState(() => _vals[f.key] = v ?? ''),
+            ),
+          ),
+        );
+      case 'date':
+      case 'time':
+        final v = _vals[f.key] ?? '';
+        return Row(
+          children: [
+            Expanded(
+              child: OutlinedButton.icon(
+                icon: Icon(f.kind == 'date' ? Icons.event : Icons.schedule),
+                label: Text(v.isEmpty ? f.label : v),
+                onPressed: () => f.kind == 'date' ? _pickDate(f) : _pickTime(f),
+              ),
+            ),
+            if (v.isNotEmpty)
+              IconButton(
+                tooltip: I18n.t('life_clear'),
+                icon: const Icon(Icons.clear),
+                onPressed: () => setState(() => _vals[f.key] = ''),
+              ),
+          ],
+        );
+      case 'area':
+        return TextField(
+          controller: _ctl[f.key],
+          minLines: f.lines,
+          maxLines: f.lines,
+          decoration: InputDecoration(labelText: f.label, border: const OutlineInputBorder()),
+        );
+      case 'num':
+        return TextField(
+          controller: _ctl[f.key],
+          keyboardType: TextInputType.number,
+          decoration: InputDecoration(labelText: f.label, border: const OutlineInputBorder()),
+        );
+      case 'url':
+        return TextField(
+          controller: _ctl[f.key],
+          keyboardType: TextInputType.url,
+          decoration: InputDecoration(labelText: f.label, border: const OutlineInputBorder()),
+        );
+      default:
+        return TextField(
+          controller: _ctl[f.key],
+          decoration: InputDecoration(labelText: f.label, border: const OutlineInputBorder()),
+        );
+    }
+  }
+
+  Widget _gap(Widget child) => Padding(padding: const EdgeInsets.only(top: 10), child: child);
 
   @override
   Widget build(BuildContext context) {
     final type = widget.type;
     final isEdit = widget.existing != null;
+    final ar = I18n.ar;
     return AlertDialog(
       title: Text(isEdit ? I18n.t('life_edit_title') : I18n.t('life_add_title')),
       content: SingleChildScrollView(
@@ -527,6 +820,29 @@ class _LifeItemDialogState extends State<_LifeItemDialog> {
                 ),
               ),
             ],
+            _gap(
+              ExpansionTile(
+                tilePadding: EdgeInsets.zero,
+                title: Text(ar ? 'فتح التخصيص المتقدم' : 'Open advanced customisation'),
+                childrenPadding: const EdgeInsets.only(bottom: 8),
+                children: [
+                  Text(
+                    ar
+                        ? 'خصص العنصر بالتفصيل. جميع الحقول اختيارية، ويمكنك ترك ما لا تحتاجه فارغاً.'
+                        : 'Configure this item in detail. All fields are optional; leave anything you do not need blank.',
+                    style: const TextStyle(fontSize: 12),
+                  ),
+                  const SizedBox(height: 8),
+                  Text(ar ? 'الإعدادات العامة' : 'General settings',
+                      style: const TextStyle(fontWeight: FontWeight.w800)),
+                  for (final f in _common) _gap(_advField(f)),
+                  const SizedBox(height: 10),
+                  Text(ar ? 'تخصيص حسب نوع العنصر' : 'Type-specific settings',
+                      style: const TextStyle(fontWeight: FontWeight.w800)),
+                  for (final f in _specific) _gap(_advField(f)),
+                ],
+              ),
+            ),
           ],
         ),
       ),

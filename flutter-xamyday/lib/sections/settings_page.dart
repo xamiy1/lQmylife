@@ -721,24 +721,64 @@ class AccountPage extends StatefulWidget {
 
 class _AccountPageState extends State<AccountPage> {
   late final TextEditingController _username;
+  late final TextEditingController _job;
+  late final TextEditingController _bio;
+  late String _education;
 
   @override
   void initState() {
     super.initState();
-    _username = TextEditingController(text: ((widget.app.db['auth'] as Map)['username'] ?? '').toString());
+    final db = widget.app.db;
+    final profile = db['profile'] is Map ? db['profile'] as Map : const {};
+    _username = TextEditingController(text: ((db['auth'] as Map)['username'] ?? '').toString());
+    _job = TextEditingController(text: (profile['job'] ?? '').toString());
+    _bio = TextEditingController(text: (profile['bio'] ?? '').toString());
+    final edu = (profile['education'] ?? '').toString();
+    _education = const ['1', '2', '3', '4', '5', '6', '7'].contains(edu) ? edu : '';
   }
 
   @override
   void dispose() {
     _username.dispose();
+    _job.dispose();
+    _bio.dispose();
     super.dispose();
   }
 
-  void _saveUsername() {
-    final auth = widget.app.db['auth'] as Map;
-    auth['username'] = _username.text.trim();
+  /// Web account save: the display name is required; job, education and bio are stored in db.profile.
+  void _saveProfile() {
+    final name = _username.text.trim();
+    if (name.isEmpty) {
+      showToast(context, I18n.t('acc_need_name'));
+      return;
+    }
+    final db = widget.app.db;
+    (db['auth'] as Map)['username'] = name;
+    db['profile'] = {
+      'job': _job.text.trim(),
+      'education': _education,
+      'bio': _bio.text.trim(),
+    };
     widget.app.save();
     showToast(context, I18n.t('set_saved'));
+    setState(() {});
+  }
+
+  /// Web account stats: days since first launch (mylife_first_seen), and total tracked use (usage total as in levels).
+  int _daysSinceJoining() {
+    final first = widget.app.db['firstSeen'];
+    if (first is! num) return 1;
+    final days = (DateTime.now().millisecondsSinceEpoch - first.toInt()) ~/ 86400000 + 1;
+    return days < 1 ? 1 : days;
+  }
+
+  int _usageTotalSeconds() {
+    final db = widget.app.db;
+    final secs = _asInt(db['usageSeconds']);
+    final daily = db['usageDaily'] is Map
+        ? (db['usageDaily'] as Map).values.fold<int>(0, (a, v) => a + _asInt(v))
+        : 0;
+    return secs > daily ? secs : daily;
   }
 
   Future<void> _resetPassword(String email) async {
@@ -790,13 +830,72 @@ class _AccountPageState extends State<AccountPage> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
+                  Text(I18n.t('acc_optional'), style: const TextStyle(fontSize: 12)),
+                  const SizedBox(height: 8),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: _AccountStat(
+                          value: '${_daysSinceJoining()}',
+                          label: I18n.t('acc_days'),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: _AccountStat(
+                          value: formatDuration(_usageTotalSeconds() * 1000, I18n.ar),
+                          label: I18n.t('acc_total_time'),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 14),
+                  Text(I18n.t('acc_details'), style: const TextStyle(fontWeight: FontWeight.w800)),
+                  const SizedBox(height: 8),
                   TextField(
                     controller: _username,
                     maxLength: 60,
-                    decoration: InputDecoration(labelText: I18n.t('set_username'), border: const OutlineInputBorder()),
+                    decoration: InputDecoration(labelText: I18n.t('acc_name'), border: const OutlineInputBorder()),
                   ),
                   const SizedBox(height: 8),
-                  FilledButton(onPressed: _saveUsername, child: Text(I18n.t('save'))),
+                  TextField(
+                    controller: _job,
+                    maxLength: 100,
+                    decoration: InputDecoration(
+                      labelText: I18n.t('acc_job'),
+                      hintText: I18n.t('acc_job_hint'),
+                      border: const OutlineInputBorder(),
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  DropdownButtonFormField<String>(
+                    isExpanded: true,
+                    value: _education,
+                    decoration: InputDecoration(labelText: I18n.t('acc_edu'), border: const OutlineInputBorder()),
+                    items: [
+                      DropdownMenuItem(value: '', child: Text(I18n.t('acc_edu_pick'))),
+                      for (var i = 0; i < 7; i++)
+                        DropdownMenuItem(
+                          value: '${i + 1}',
+                          child: Text(I18n.ar ? _eduAr[i] : _eduEn[i]),
+                        ),
+                    ],
+                    onChanged: (v) => setState(() => _education = v ?? ''),
+                  ),
+                  const SizedBox(height: 8),
+                  TextField(
+                    controller: _bio,
+                    maxLength: 240,
+                    minLines: 3,
+                    maxLines: 3,
+                    decoration: InputDecoration(
+                      labelText: I18n.t('acc_bio'),
+                      hintText: I18n.t('acc_bio_hint'),
+                      border: const OutlineInputBorder(),
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  FilledButton(onPressed: _saveProfile, child: Text(I18n.t('acc_save'))),
                 ],
               ),
             ),
@@ -915,6 +1014,35 @@ class _ClockPreviewState extends State<_ClockPreview> {
         ),
         Text(caption, style: const TextStyle(fontSize: 12)),
       ],
+    );
+  }
+}
+
+const _eduAr = ['تعليم أساسي', 'ثانوي', 'دبلوم', 'جامعي', 'دراسات عليا', 'تعليم ذاتي', 'أفضل عدم التحديد'];
+const _eduEn = ['Primary education', 'Secondary school', 'Diploma', 'University', 'Postgraduate', 'Self-taught', 'Prefer not to say'];
+
+/// One figure in the account header (web .ml-time-account).
+class _AccountStat extends StatelessWidget {
+  const _AccountStat({required this.value, required this.label});
+  final String value;
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: scheme.primary.withValues(alpha: 0.08),
+        borderRadius: BorderRadius.circular(14),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(value, style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900, color: scheme.primary)),
+          Text(label, style: const TextStyle(fontSize: 12)),
+        ],
+      ),
     );
   }
 }

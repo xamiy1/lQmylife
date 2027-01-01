@@ -19,6 +19,11 @@ class UsageTracker with WidgetsBindingObserver {
   DateTime? _mark;
 
   void start() {
+    // Web mylife_first_seen: set on first launch; used for "days since joining" on the account page.
+    if (app.db['firstSeen'] is! num) {
+      app.db['firstSeen'] = DateTime.now().millisecondsSinceEpoch;
+      Store.writeDb(app.db);
+    }
     WidgetsBinding.instance.addObserver(this);
     _resume();
   }
