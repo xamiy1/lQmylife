@@ -117,7 +117,7 @@ class HealthDashboardPage extends StatelessWidget {
         Row(children: [
           Text(tr('مؤشرات اليوم', 'Today’s indicators'), style: const TextStyle(fontWeight: FontWeight.w800)),
           const Spacer(),
-          Text('${now.day}/${now.month}', style: Theme.of(context).textTheme.bodySmall),
+          Text(formatDateOnly(now), style: Theme.of(context).textTheme.bodySmall),
         ]),
         const SizedBox(height: 8),
         _pair(

@@ -15,7 +15,7 @@ Future<void> shareReportPdf(ReportData data, bool ar) async {
   await Printing.sharePdf(bytes: bytes, filename: 'xamyday-report-${todayKey()}.pdf');
 }
 
-String _fmt(DateTime d) => '${d.day.toString().padLeft(2, '0')}/${d.month.toString().padLeft(2, '0')}/${d.year}';
+String _fmt(DateTime d) => formatDateOnly(d);
 
 Future<Uint8List> buildReportPdf(ReportData data, bool ar) async {
   final regular = ar ? await PdfGoogleFonts.notoNaskhArabicRegular() : await PdfGoogleFonts.notoSansRegular();

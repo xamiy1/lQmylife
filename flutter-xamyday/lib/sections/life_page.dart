@@ -25,8 +25,11 @@ String _shortDate(int ms, bool ar) {
 num _num(dynamic v) => num.tryParse((v ?? 0).toString()) ?? 0;
 
 class LifeOrganizingPage extends StatelessWidget {
-  const LifeOrganizingPage({super.key, required this.app});
+  const LifeOrganizingPage({super.key, required this.app, this.onOpen});
   final AppState app;
+
+  /// Opens another page (web navigate()). Buttons for tasks, notes, habits and goals use it.
+  final void Function(String)? onOpen;
 
   @override
   Widget build(BuildContext context) {
@@ -185,6 +188,19 @@ class LifeOrganizingPage extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 12),
+        if (onOpen != null) ...[
+          FilledButton(
+            onPressed: () => onOpen!('tasks'),
+            child: Text('➕ ${I18n.t('tasks')}'),
+          ),
+          const SizedBox(height: 8),
+          OutlinedButton(onPressed: () => onOpen!('notes'), child: Text(I18n.t('notes'))),
+          const SizedBox(height: 8),
+          OutlinedButton(onPressed: () => onOpen!('habits'), child: Text(I18n.t('habits'))),
+          const SizedBox(height: 8),
+          OutlinedButton(onPressed: () => onOpen!('goals'), child: Text(I18n.t('goals'))),
+          const SizedBox(height: 14),
+        ],
         Text(I18n.t('life_footer'), style: const TextStyle(fontSize: 12), textAlign: TextAlign.center),
       ],
     );

@@ -53,13 +53,28 @@ String dateFormatPref = 'auto';
 /// 'mdy' gives MM/DD/YYYY and 'ymd' gives YYYY-MM-DD, as in the web settings.
 String formatDateTime(int ts) {
   final d = DateTime.fromMillisecondsSinceEpoch(ts);
+  return '${formatDateOnly(d)} ${_two(d.hour)}:${_two(d.minute)}';
+}
+
+/// Date only, in the preference format (web arDate with preferences.dateFormat).
+String formatDateOnly(DateTime d) {
   final dd = _two(d.day);
   final mm = _two(d.month);
   final yyyy = '${d.year}';
-  final date = switch (dateFormatPref) {
+  return switch (dateFormatPref) {
     'mdy' => '$mm/$dd/$yyyy',
     'ymd' => '$yyyy-$mm-$dd',
     _ => '$dd/$mm/$yyyy',
   };
-  return '$date ${_two(d.hour)}:${_two(d.minute)}';
+}
+
+/// Month and day only, in the preference format (for chart and table labels).
+String formatShortDate(DateTime d) {
+  final dd = _two(d.day);
+  final mm = _two(d.month);
+  return switch (dateFormatPref) {
+    'mdy' => '$mm/$dd',
+    'ymd' => '$mm-$dd',
+    _ => '$dd/$mm',
+  };
 }

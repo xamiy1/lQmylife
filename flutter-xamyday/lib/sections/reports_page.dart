@@ -6,6 +6,7 @@ import '../core/report_data.dart';
 import '../core/report_pdf.dart';
 import 'common.dart';
 import 'health_page.dart' show tr;
+import '../core/util.dart';
 
 /// Reports (web routes.reports, life-app/index.html 2650).
 /// Periods: 7, 30, 90 days, all, custom range. Comparison with the previous period of the same length.
@@ -265,7 +266,7 @@ class _ReportsPageState extends State<ReportsPage> {
     );
   }
 
-  static String _fmtDate(DateTime d) => '${d.day.toString().padLeft(2, '0')}/${d.month.toString().padLeft(2, '0')}/${d.year}';
+  static String _fmtDate(DateTime d) => formatDateOnly(d);
 
   static String _num(double v, int decimals) => v.toStringAsFixed(decimals);
 

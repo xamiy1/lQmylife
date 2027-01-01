@@ -227,6 +227,8 @@ ThemeData buildAppTheme(Map<String, dynamic> db, {required bool dark}) {
   return ThemeData(
     useMaterial3: true,
     colorScheme: scheme,
+    // Web no-anim: no ripple feedback when animations are off.
+    splashFactory: animationsOn(db) ? null : NoSplash.splashFactory,
     pageTransitionsTheme: animationsOn(db)
         ? null
         : const PageTransitionsTheme(builders: {

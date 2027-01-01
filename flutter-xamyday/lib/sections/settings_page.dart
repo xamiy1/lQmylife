@@ -3,6 +3,7 @@ import 'dart:async';
 import 'dart:ui' show FontFeature;
 
 import 'package:flutter/material.dart';
+import 'package:flutter_timezone/flutter_timezone.dart';
 
 import '../core/achievements.dart';
 import '../core/appearance.dart';
@@ -130,6 +131,12 @@ class _SettingsPageState extends State<SettingsPage> {
     _twelve = clockTwelveHour(widget.app.db);
     _zone = clockZone(widget.app.db);
     _sections = enabledSections(widget.app.db).toSet();
+    // Web initialZone(): the picker starts on the device's time zone when none is saved.
+    if (_zone.isEmpty) {
+      FlutterTimezone.getLocalTimezone().then((z) {
+        if (mounted && _zone.isEmpty && zoneList().contains(z)) setState(() => _zone = z);
+      }).catchError((_) {});
+    }
   }
 
   /// Web persist(): the clock settings save as soon as they change; manual offsets are clamped (±999 h, ±59 min).

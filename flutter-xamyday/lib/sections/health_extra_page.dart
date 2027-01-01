@@ -183,6 +183,6 @@ class _WeightPageState extends State<WeightPage> {
 
   String _shortDate(int ms) {
     final d = DateTime.fromMillisecondsSinceEpoch(ms);
-    return '${d.day.toString().padLeft(2, '0')}/${d.month.toString().padLeft(2, '0')}';
+    return formatShortDate(d);
   }
 }

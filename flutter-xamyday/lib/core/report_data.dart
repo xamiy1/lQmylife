@@ -124,7 +124,7 @@ ReportData buildReport(
   final days = <ReportDay>[];
   for (var i = 0; i < dayCount; i++) {
     final d = DateTime(startDay.year, startDay.month, startDay.day + i);
-    days.add(ReportDay(todayKey(d), _dayLabelOf(d, ar), '${d.day}/${d.month}'));
+    days.add(ReportDay(todayKey(d), _dayLabelOf(d, ar), formatShortDate(d)));
   }
   final byKey = {for (final d in days) d.key: d};
   final startKey = days.first.key;

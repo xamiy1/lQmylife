@@ -127,6 +127,12 @@ class _LifeListPageState extends State<LifeListPage> {
     setState(() {});
   }
 
+  /// Web body.tasks-grid: the item lists show two columns.
+  bool get _grid {
+    final p = widget.app.db['preferences'];
+    return p is Map && p['taskView'] == 'grid';
+  }
+
   List<Map<String, dynamic>> _items() {
     final q = _query.trim().toLowerCase();
     return listOf(widget.app.db, widget.type).where((x) {
@@ -164,6 +170,8 @@ class _LifeListPageState extends State<LifeListPage> {
         const SizedBox(height: 12),
         if (items.isEmpty)
           EmptyState(I18n.t('life_no_items'))
+        else if (_grid)
+          _gridRows(context, items)
         else
           for (final x in items) _item(context, x),
       ],
@@ -189,6 +197,82 @@ class _LifeListPageState extends State<LifeListPage> {
       default:
         return '';
     }
+  }
+
+  /// Two items per row (web grid), each item as a card with its actions under the text.
+  Widget _gridRows(BuildContext context, List<Map<String, dynamic>> items) {
+    return Column(
+      children: [
+        for (var i = 0; i < items.length; i += 2)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 10),
+            child: IntrinsicHeight(
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Expanded(child: _gridItem(context, items[i])),
+                  const SizedBox(width: 10),
+                  Expanded(child: i + 1 < items.length ? _gridItem(context, items[i + 1]) : const SizedBox()),
+                ],
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+
+  Widget _gridItem(BuildContext context, Map<String, dynamic> x) {
+    final type = widget.type;
+    final done = x['done'] == true;
+    final name = _str(x[_textKey(type)]);
+    final recorded = _str(x['lifeAchievementId']).isNotEmpty;
+    final extra = _extraLine(x);
+    final scheme = Theme.of(context).colorScheme;
+    return Card(
+      margin: EdgeInsets.zero,
+      color: done ? scheme.primary.withValues(alpha: 0.07) : null,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(10, 6, 6, 8),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                if (type != 'notes') Checkbox(value: done, onChanged: (_) => _toggle(x)),
+                const Spacer(),
+                IconButton(
+                  visualDensity: VisualDensity.compact,
+                  icon: const Icon(Icons.close, size: 18),
+                  onPressed: () => _delete(x),
+                ),
+              ],
+            ),
+            Text(name, style: TextStyle(fontWeight: done ? FontWeight.w700 : null)),
+            if (extra.isNotEmpty) Text(extra, style: const TextStyle(fontSize: 12)),
+            if (done)
+              Text(
+                '✓ ${I18n.t('life_done')}'
+                '${recorded ? ' · ${I18n.t('life_achievement_recorded')}' : ''}',
+                style: TextStyle(color: scheme.primary, fontWeight: FontWeight.w700),
+              ),
+            Wrap(
+              spacing: 4,
+              children: [
+                if (type == 'goals' && !done) TextButton(onPressed: () => _inc(x), child: const Text('+10%')),
+                if (done && type != 'notes' && !recorded)
+                  TextButton(onPressed: () => _achieve(x), child: Text(I18n.t('achievement'))),
+                if (!done)
+                  IconButton(
+                    visualDensity: VisualDensity.compact,
+                    icon: const Icon(Icons.edit_outlined, size: 18),
+                    onPressed: () => _openForm(x),
+                  ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
   }
 
   Widget _item(BuildContext context, Map<String, dynamic> x) {
@@ -544,6 +628,14 @@ class _LifeItemDialogState extends State<_LifeItemDialog> {
   List<_Fld> get _common => _commonFields;
   List<_Fld> get _specific => _specificFields(widget.type);
 
+  /// Each input has its own slot. The web reads the same key from two inputs in goals (common and
+  /// type-specific); on save the later input wins, which is what the loop in _submit reproduces.
+  String _slot(String group, _Fld f) => '$group:${f.key}';
+
+  String _valueOf(_Fld f, String group) => f.kind == 'date' || f.kind == 'time' || f.kind == 'select'
+      ? (_vals[_slot(group, f)] ?? '')
+      : (_ctl[_slot(group, f)]?.text ?? '');
+
   @override
   void initState() {
     super.initState();
@@ -568,13 +660,15 @@ class _LifeItemDialogState extends State<_LifeItemDialog> {
       'frequency': x['frequency'],
       'targetDate': x['targetDate'],
     };
-    for (final f in [..._common, ..._specific]) {
-      final v = cust[f.key] ?? legacy[f.key];
-      final text = v == null ? '' : v.toString();
-      if (f.kind == 'date' || f.kind == 'time' || f.kind == 'select') {
-        _vals[f.key] = text;
-      } else {
-        _ctl.putIfAbsent(f.key, () => TextEditingController(text: text));
+    for (final group in const ['c', 's']) {
+      for (final f in group == 'c' ? _common : _specific) {
+        final v = cust[f.key] ?? legacy[f.key];
+        final text = v == null ? '' : v.toString();
+        if (f.kind == 'date' || f.kind == 'time' || f.kind == 'select') {
+          _vals[_slot(group, f)] = text;
+        } else {
+          _ctl[_slot(group, f)] = TextEditingController(text: text);
+        }
       }
     }
   }
@@ -587,10 +681,6 @@ class _LifeItemDialogState extends State<_LifeItemDialog> {
     }
     super.dispose();
   }
-
-  String _valueOf(_Fld f) => f.kind == 'date' || f.kind == 'time' || f.kind == 'select'
-      ? (_vals[f.key] ?? '')
-      : (_ctl[f.key]?.text ?? '');
 
   String _fieldLabel() {
     switch (widget.type) {
@@ -616,12 +706,14 @@ class _LifeItemDialogState extends State<_LifeItemDialog> {
     }
     // Web: customisation keeps its other keys; each field in the form is set, or removed when empty.
     final cust = Map<String, dynamic>.from((widget.existing?['customization'] as Map?) ?? <String, dynamic>{});
-    for (final f in [..._common, ..._specific]) {
-      final v = _valueOf(f).trim();
-      if (v.isEmpty) {
-        cust.remove(f.key);
-      } else {
-        cust[f.key] = v;
+    for (final group in const ['c', 's']) {
+      for (final f in group == 'c' ? _common : _specific) {
+        final v = _valueOf(f, group).trim();
+        if (v.isEmpty) {
+          cust.remove(f.key);
+        } else {
+          cust[f.key] = v;
+        }
       }
     }
     Navigator.pop(context, {
@@ -633,8 +725,8 @@ class _LifeItemDialogState extends State<_LifeItemDialog> {
     });
   }
 
-  Future<void> _pickDate(_Fld f) async {
-    final cur = DateTime.tryParse(_vals[f.key] ?? '');
+  Future<void> _pickDate(_Fld f, String g) async {
+    final cur = DateTime.tryParse(_vals[_slot(g, f)] ?? '');
     final picked = await showDatePicker(
       context: context,
       initialDate: cur ?? DateTime.now(),
@@ -642,22 +734,22 @@ class _LifeItemDialogState extends State<_LifeItemDialog> {
       lastDate: DateTime(2100),
     );
     if (picked != null) {
-      setState(() => _vals[f.key] = '${picked.year}-${_two(picked.month)}-${_two(picked.day)}');
+      setState(() => _vals[_slot(g, f)] = '${picked.year}-${_two(picked.month)}-${_two(picked.day)}');
     }
   }
 
-  Future<void> _pickTime(_Fld f) async {
-    final parts = (_vals[f.key] ?? '').split(':');
+  Future<void> _pickTime(_Fld f, String g) async {
+    final parts = (_vals[_slot(g, f)] ?? '').split(':');
     final initial = parts.length == 2 && int.tryParse(parts[0]) != null && int.tryParse(parts[1]) != null
         ? TimeOfDay(hour: int.parse(parts[0]), minute: int.parse(parts[1]))
         : const TimeOfDay(hour: 9, minute: 0);
     final picked = await showTimePicker(context: context, initialTime: initial);
     if (picked != null) {
-      setState(() => _vals[f.key] = '${_two(picked.hour)}:${_two(picked.minute)}');
+      setState(() => _vals[_slot(g, f)] = '${_two(picked.hour)}:${_two(picked.minute)}');
     }
   }
 
-  Widget _advField(_Fld f) {
+  Widget _advField(_Fld f, String g) {
     switch (f.kind) {
       case 'select':
         return InputDecorator(
@@ -665,58 +757,58 @@ class _LifeItemDialogState extends State<_LifeItemDialog> {
           child: DropdownButtonHideUnderline(
             child: DropdownButton<String>(
               // A stored value outside the options (legacy data) shows as "Not set" instead of failing.
-              value: f.opts.any((o) => o[0] == (_vals[f.key] ?? '')) ? _vals[f.key] : '',
+              value: f.opts.any((o) => o[0] == (_vals[_slot(g, f)] ?? '')) ? _vals[_slot(g, f)] : '',
               isExpanded: true,
               items: [
                 DropdownMenuItem(value: '', child: Text(I18n.ar ? 'بدون تحديد' : 'Not set')),
                 for (final o in f.opts) DropdownMenuItem(value: o[0], child: Text(I18n.ar ? o[1] : o[2])),
               ],
-              onChanged: (v) => setState(() => _vals[f.key] = v ?? ''),
+              onChanged: (v) => setState(() => _vals[_slot(g, f)] = v ?? ''),
             ),
           ),
         );
       case 'date':
       case 'time':
-        final v = _vals[f.key] ?? '';
+        final v = _vals[_slot(g, f)] ?? '';
         return Row(
           children: [
             Expanded(
               child: OutlinedButton.icon(
                 icon: Icon(f.kind == 'date' ? Icons.event : Icons.schedule),
                 label: Text(v.isEmpty ? f.label : v),
-                onPressed: () => f.kind == 'date' ? _pickDate(f) : _pickTime(f),
+                onPressed: () => f.kind == 'date' ? _pickDate(f, g) : _pickTime(f, g),
               ),
             ),
             if (v.isNotEmpty)
               IconButton(
                 tooltip: I18n.t('life_clear'),
                 icon: const Icon(Icons.clear),
-                onPressed: () => setState(() => _vals[f.key] = ''),
+                onPressed: () => setState(() => _vals[_slot(g, f)] = ''),
               ),
           ],
         );
       case 'area':
         return TextField(
-          controller: _ctl[f.key],
+          controller: _ctl[_slot(g, f)],
           minLines: f.lines,
           maxLines: f.lines,
           decoration: InputDecoration(labelText: f.label, border: const OutlineInputBorder()),
         );
       case 'num':
         return TextField(
-          controller: _ctl[f.key],
+          controller: _ctl[_slot(g, f)],
           keyboardType: TextInputType.number,
           decoration: InputDecoration(labelText: f.label, border: const OutlineInputBorder()),
         );
       case 'url':
         return TextField(
-          controller: _ctl[f.key],
+          controller: _ctl[_slot(g, f)],
           keyboardType: TextInputType.url,
           decoration: InputDecoration(labelText: f.label, border: const OutlineInputBorder()),
         );
       default:
         return TextField(
-          controller: _ctl[f.key],
+          controller: _ctl[_slot(g, f)],
           decoration: InputDecoration(labelText: f.label, border: const OutlineInputBorder()),
         );
     }
@@ -768,7 +860,7 @@ class _LifeItemDialogState extends State<_LifeItemDialog> {
                       icon: const Icon(Icons.event),
                       label: Text(_date == null
                           ? I18n.t('life_due_date')
-                          : '${_two(_date!.day)}/${_two(_date!.month)}/${_date!.year}'),
+                          : formatDateOnly(_date!)),
                       onPressed: () async {
                         final picked = await showDatePicker(
                           context: context,
@@ -835,11 +927,11 @@ class _LifeItemDialogState extends State<_LifeItemDialog> {
                   const SizedBox(height: 8),
                   Text(ar ? 'الإعدادات العامة' : 'General settings',
                       style: const TextStyle(fontWeight: FontWeight.w800)),
-                  for (final f in _common) _gap(_advField(f)),
+                  for (final f in _common) _gap(_advField(f, 'c')),
                   const SizedBox(height: 10),
                   Text(ar ? 'تخصيص حسب نوع العنصر' : 'Type-specific settings',
                       style: const TextStyle(fontWeight: FontWeight.w800)),
-                  for (final f in _specific) _gap(_advField(f)),
+                  for (final f in _specific) _gap(_advField(f, 's')),
                 ],
               ),
             ),

@@ -272,7 +272,47 @@ class _ShellState extends State<Shell> {
     super.dispose();
   }
 
-  static const List<String> _order = ['home', 'tasks', 'habits', 'notes', 'goals', 'life_organizing', 'health_dashboard', 'reports', 'exercise_library', 'weekly_plans', 'water', 'sleep', 'exercise', 'weight', 'study_dashboard', 'study_tasks', 'study_timer', 'grades', 'calc', 'contacts', 'achievements', 'chemistry_lab', 'physics_space', 'pdf_reader', 'pdf_library', 'html_playground', 'html_projects', 'media', 'account', 'settings'];
+  /// Drawer order, grouped by web section (life 1, health 2, reports 4, calculator 10, study 5, HTML 6, PDF 7).
+  static const List<String> _order = ['home', 'life_organizing', 'tasks', 'habits', 'notes', 'goals', 'health_dashboard', 'water', 'sleep', 'exercise', 'weight', 'exercise_library', 'weekly_plans', 'reports', 'calc', 'study_dashboard', 'study_tasks', 'study_timer', 'grades', 'achievements', 'chemistry_lab', 'physics_space', 'html_playground', 'html_projects', 'pdf_reader', 'pdf_library', 'contacts', 'media', 'account', 'settings'];
+
+  /// Header text for each section group in the drawer (web section names).
+  static const Map<int, String> _sectionHeader = {
+    1: 'sec_life',
+    2: 'sec_health',
+    4: 'sec_reports',
+    10: 'sec_calc',
+    5: 'sec_study',
+    6: 'sec_html',
+    7: 'sec_pdf',
+  };
+
+  /// Drawer rows: a header when the section changes. Pages without a section (home, contacts, media, account, settings) have none.
+  List<Widget> _drawerRows(BuildContext context) {
+    final rows = <Widget>[];
+    int? last;
+    for (final s in _order) {
+      if (!pageVisible(appState.db, s)) continue;
+      final sec = pageSection[s];
+      if (sec != last && sec != null) {
+        rows.add(Padding(
+          padding: const EdgeInsets.fromLTRB(16, 14, 16, 4),
+          child: Text(I18n.t(_sectionHeader[sec]!),
+              style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: Theme.of(context).colorScheme.primary)),
+        ));
+      }
+      last = sec;
+      rows.add(ListTile(
+        selected: _section == s,
+        leading: Icon(_iconFor(s)),
+        title: Text(I18n.t(s)),
+        onTap: () {
+          Navigator.pop(context);
+          _open(s);
+        },
+      ));
+    }
+    return rows;
+  }
 
   String _title() => I18n.t(_section);
 
@@ -318,7 +358,7 @@ class _ShellState extends State<Shell> {
       case 'achievements':
         return AchievementsPage(app: appState);
       case 'life_organizing':
-        return LifeOrganizingPage(app: appState);
+        return LifeOrganizingPage(app: appState, onOpen: _open);
       case 'pdf_reader':
         return PdfReaderPage(app: appState);
       case 'pdf_library':
@@ -384,17 +424,7 @@ class _ShellState extends State<Shell> {
           child: ListView(
             children: [
               const DrawerHeader(child: Text('xamyday', style: TextStyle(fontSize: 26, fontWeight: FontWeight.w900))),
-              for (final s in _order)
-                if (pageVisible(appState.db, s))
-                  ListTile(
-                    selected: _section == s,
-                    leading: Icon(_iconFor(s)),
-                    title: Text(I18n.t(s)),
-                    onTap: () {
-                      Navigator.pop(context);
-                      _open(s);
-                    },
-                  ),
+              ..._drawerRows(context),
             ],
           ),
         ),
