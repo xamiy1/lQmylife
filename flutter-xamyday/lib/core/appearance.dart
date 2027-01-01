@@ -1,7 +1,8 @@
 // Appearance: accent colour, dark-mode lightness, font size and corner radius.
 // Ported from the web's ACCENTS (life-app/index.html 1049–1050), applyPalette() (1332),
 // applyPreferences() (1333) and the helpers hexToHsl/hslToHex/withL/withLS (1054–1056).
-// Not ported: title accent, gloss and the animation settings (no matching effect in the Dart app yet).
+// Title colour (titleAccent auto/custom) and the animations switch are applied. Gloss (a CSS shine) and the
+// animation speed (CSS timings) are stored but not drawn: the Dart screens have no matching effect yet.
 import 'dart:math';
 
 import 'package:flutter/material.dart';
@@ -154,6 +155,41 @@ double appearanceRadius(Map<String, dynamic> db) {
   }
 }
 
+/// Web applyPalette() title colours: auto follows the accent (p1, p2 in dark mode); custom uses titleCustom1/2.
+List<Color> titleColors(Map<String, dynamic> db) {
+  final p = _prefs(db);
+  final accent = accents[p['accent']] ?? accents['blue']!;
+  final dark = db['dark'] == true;
+  if (p['titleAccent'] == 'custom') {
+    return [
+      hexColor((p['titleCustom1'] ?? '#4f7cff').toString()),
+      hexColor((p['titleCustom2'] ?? '#7a5cff').toString()),
+    ];
+  }
+  return [
+    hexColor(dark ? withL(accent.p1, 68) : accent.p1),
+    hexColor(dark ? withL(accent.p2, 70) : accent.p2),
+  ];
+}
+
+/// Web animations switch (no-anim class when off).
+bool animationsOn(Map<String, dynamic> db) => _prefs(db)['animations'] != false;
+
+/// Page transitions off when animations are disabled (web no-anim: animation and transition none).
+class NoTransitionsBuilder extends PageTransitionsBuilder {
+  const NoTransitionsBuilder();
+
+  @override
+  Widget buildTransitions<T>(
+    PageRoute<T> route,
+    BuildContext context,
+    Animation<double> animation,
+    Animation<double> secondaryAnimation,
+    Widget child,
+  ) =>
+      child;
+}
+
 /// Web applyPalette(): primary = accent p1 (in dark mode withL(p1, 68)), secondary = p2.
 /// Dark surfaces follow the web's withLS values; light surfaces are white on a tinted background.
 ThemeData buildAppTheme(Map<String, dynamic> db, {required bool dark}) {
@@ -187,9 +223,20 @@ ThemeData buildAppTheme(Map<String, dynamic> db, {required bool dark}) {
     outline: hexColor(border),
   );
   final radius = appearanceRadius(db);
+  const none = NoTransitionsBuilder();
   return ThemeData(
     useMaterial3: true,
     colorScheme: scheme,
+    pageTransitionsTheme: animationsOn(db)
+        ? null
+        : const PageTransitionsTheme(builders: {
+            TargetPlatform.android: none,
+            TargetPlatform.iOS: none,
+            TargetPlatform.windows: none,
+            TargetPlatform.linux: none,
+            TargetPlatform.macOS: none,
+            TargetPlatform.fuchsia: none,
+          }),
     scaffoldBackgroundColor: hexColor(bg),
     cardTheme: CardThemeData(
       color: hexColor(card),

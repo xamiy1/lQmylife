@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../core/clock.dart';
 import '../core/app_state.dart';
 import '../core/i18n.dart';
 import 'health_page.dart' show tr, healthDayKey, waterUnitText;
@@ -50,7 +51,8 @@ class HomePage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final db = app.db;
-    final now = DateTime.now();
+    // Application clock (web getDisplayNow): greeting and date follow the clock settings.
+    final now = displayNow(db);
     final tasks = _list(db, 'tasks');
     final habits = _list(db, 'habits');
     final notes = _list(db, 'notes');

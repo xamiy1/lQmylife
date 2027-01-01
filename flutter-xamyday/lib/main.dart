@@ -1,7 +1,12 @@
+import 'dart:async';
+import 'dart:ui' show FontFeature;
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import 'core/appearance.dart';
+import 'core/clock.dart';
+import 'core/sections.dart';
 import 'core/app_messenger.dart';
 import 'core/app_state.dart';
 import 'core/usage.dart';
@@ -35,6 +40,7 @@ void main() {
   WidgetsFlutterBinding.ensureInitialized();
   // Hide the device navigation bar, like the previous build.
   SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
+  initTimeZones();
   runApp(const XamydayApp());
 }
 
@@ -214,6 +220,42 @@ class Shell extends StatefulWidget {
   State<Shell> createState() => _ShellState();
 }
 
+/// The app clock shown in the app bar (web datetime bar, updateDateTime()): application time, updated every second.
+class _ClockBar extends StatefulWidget {
+  const _ClockBar({required this.app});
+  final AppState app;
+
+  @override
+  State<_ClockBar> createState() => _ClockBarState();
+}
+
+class _ClockBarState extends State<_ClockBar> {
+  Timer? _timer;
+
+  @override
+  void initState() {
+    super.initState();
+    _timer = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (mounted) setState(() {});
+    });
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final now = displayNow(widget.app.db);
+    return Text(
+      clockText(now, twelveHour: clockTwelveHour(widget.app.db), ar: I18n.ar),
+      style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, fontFeatures: [FontFeature.tabularFigures()]),
+    );
+  }
+}
+
 class _ShellState extends State<Shell> {
   String _section = 'home';
   late final UsageTracker _usage = UsageTracker(appState);
@@ -233,6 +275,9 @@ class _ShellState extends State<Shell> {
   static const List<String> _order = ['home', 'tasks', 'habits', 'notes', 'goals', 'life_organizing', 'health_dashboard', 'reports', 'exercise_library', 'weekly_plans', 'water', 'sleep', 'exercise', 'weight', 'study_dashboard', 'study_tasks', 'study_timer', 'grades', 'calc', 'contacts', 'achievements', 'chemistry_lab', 'physics_space', 'pdf_reader', 'pdf_library', 'html_playground', 'html_projects', 'media', 'account', 'settings'];
 
   String _title() => I18n.t(_section);
+
+  /// Web navigate(): a page whose section is switched off opens Home instead.
+  void _open(String s) => setState(() => _section = pageVisible(appState.db, s) ? s : 'home');
 
   Widget _body() {
     switch (_section) {
@@ -311,7 +356,7 @@ class _ShellState extends State<Shell> {
       case 'settings':
         return SettingsPage(app: appState);
       default:
-        return HomePage(app: appState, onOpen: (s) => setState(() => _section = s));
+        return HomePage(app: appState, onOpen: _open);
     }
   }
 
@@ -319,8 +364,15 @@ class _ShellState extends State<Shell> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: Text(_title()),
+        title: ShaderMask(
+          shaderCallback: (r) => LinearGradient(colors: titleColors(appState.db)).createShader(r),
+          child: Text(_title(), style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800)),
+        ),
         actions: [
+          Padding(
+            padding: const EdgeInsets.only(right: 8),
+            child: Center(child: _ClockBar(app: appState)),
+          ),
           Padding(
             padding: const EdgeInsets.only(right: 12),
             child: Center(child: _SyncBadge(app: appState)),
@@ -333,15 +385,16 @@ class _ShellState extends State<Shell> {
             children: [
               const DrawerHeader(child: Text('xamyday', style: TextStyle(fontSize: 26, fontWeight: FontWeight.w900))),
               for (final s in _order)
-                ListTile(
-                  selected: _section == s,
-                  leading: Icon(_iconFor(s)),
-                  title: Text(I18n.t(s)),
-                  onTap: () {
-                    Navigator.pop(context);
-                    setState(() => _section = s);
-                  },
-                ),
+                if (pageVisible(appState.db, s))
+                  ListTile(
+                    selected: _section == s,
+                    leading: Icon(_iconFor(s)),
+                    title: Text(I18n.t(s)),
+                    onTap: () {
+                      Navigator.pop(context);
+                      _open(s);
+                    },
+                  ),
             ],
           ),
         ),

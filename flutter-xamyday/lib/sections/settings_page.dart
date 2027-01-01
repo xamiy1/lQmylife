@@ -1,8 +1,14 @@
 // Settings and account, ported from the web routes.settings (general, levels, backup, about) and the account area.
+import 'dart:async';
+import 'dart:ui' show FontFeature;
+
 import 'package:flutter/material.dart';
 
 import '../core/achievements.dart';
 import '../core/appearance.dart';
+import '../core/clock.dart';
+import '../core/countries.dart';
+import '../core/sections.dart';
 import '../core/app_state.dart';
 import '../core/backup.dart';
 import '../core/cloud.dart';
@@ -51,7 +57,13 @@ class SettingsPage extends StatefulWidget {
 }
 
 class _SettingsPageState extends State<SettingsPage> {
-  late final TextEditingController _country;
+  late String _countryCode;
+  late bool _usePhone;
+  late bool _twelve;
+  late String _zone;
+  late final TextEditingController _hour;
+  late final TextEditingController _minute;
+  late Set<int> _sections;
   late final TextEditingController _region;
   late String _dayStart;
   late String _waterUnit;
@@ -66,7 +78,9 @@ class _SettingsPageState extends State<SettingsPage> {
   void initState() {
     super.initState();
     final p = _prefs(widget.app);
-    _country = TextEditingController(text: (p['country'] ?? '').toString());
+    _syncFromPrefs();
+    _hour = TextEditingController(text: clockHourAdj(widget.app.db).toString());
+    _minute = TextEditingController(text: clockMinuteAdj(widget.app.db).toString());
     _region = TextEditingController(text: (p['region'] ?? '').toString());
     _dayStart = (p['healthDayStart'] ?? '06:00').toString();
     _waterUnit = (p['healthWaterUnit'] ?? 'ml').toString();
@@ -84,14 +98,16 @@ class _SettingsPageState extends State<SettingsPage> {
 
   @override
   void dispose() {
-    _country.dispose();
+    _hour.dispose();
+    _minute.dispose();
     _region.dispose();
     super.dispose();
   }
 
   void _saveGeneral() {
     final p = _prefs(widget.app);
-    p['country'] = _country.text.trim();
+    p['countryCode'] = _countryCode;
+    p['country'] = _countryCode;
     p['region'] = _region.text.trim();
     p['healthDayStart'] = _dayStart;
     p['healthWaterUnit'] = _waterUnit;
@@ -103,6 +119,62 @@ class _SettingsPageState extends State<SettingsPage> {
     p['taskView'] = _taskView;
     widget.app.save();
     showToast(context, I18n.t('set_saved'));
+  }
+
+  /// Loads the country, clock and section state from preferences (also after a backup restore).
+  void _syncFromPrefs() {
+    final p = _prefs(widget.app);
+    final code = (p['countryCode'] ?? p['country'] ?? '').toString();
+    _countryCode = countryCodes.contains(code) ? code : '';
+    _usePhone = clockUsePhoneTime(widget.app.db);
+    _twelve = clockTwelveHour(widget.app.db);
+    _zone = clockZone(widget.app.db);
+    _sections = enabledSections(widget.app.db).toSet();
+  }
+
+  /// Web persist(): the clock settings save as soon as they change; manual offsets are clamped (±999 h, ±59 min).
+  void _persistClock() {
+    final p = _prefs(widget.app);
+    p['timeZone'] = _zone;
+    p['clockFormat'] = _twelve ? '12' : '24';
+    p['usePhoneTime'] = _usePhone;
+    if (_usePhone) {
+      p['hourAdjustment'] = 0;
+      p['minuteAdjustment'] = 0;
+      p['timeOffsetMinutes'] = 0;
+      _hour.text = '0';
+      _minute.text = '0';
+    } else {
+      final h = int.tryParse(_hour.text.trim());
+      final m = int.tryParse(_minute.text.trim());
+      if (h == null || m == null) return;
+      final hh = h.clamp(-999, 999).toInt();
+      final mm = m.clamp(-59, 59).toInt();
+      p['hourAdjustment'] = hh;
+      p['minuteAdjustment'] = mm;
+      p['timeOffsetMinutes'] = hh * 60 + mm;
+    }
+    widget.app.save();
+    setState(() {});
+  }
+
+  /// Web section toggles: section 1 is mandatory; the list is saved sorted.
+  void _toggleSection(int sid, bool on) {
+    if (sid == 1) {
+      showToast(context, I18n.t('sec_locked'));
+      return;
+    }
+    final next = {..._sections};
+    if (on) {
+      next.add(sid);
+    } else {
+      next.remove(sid);
+    }
+    next.add(1);
+    final list = next.toList()..sort();
+    _prefs(widget.app)['sections'] = list;
+    widget.app.save();
+    setState(() => _sections = next);
   }
 
   /// Appearance settings apply at once (web applyPreferences): save, then the app rebuilds its theme.
@@ -150,7 +222,9 @@ class _SettingsPageState extends State<SettingsPage> {
       await restoreBackup(widget.app, data);
       if (mounted) {
         final p = _prefs(widget.app);
-        _country.text = (p['country'] ?? '').toString();
+        _syncFromPrefs();
+        _hour.text = clockHourAdj(widget.app.db).toString();
+        _minute.text = clockMinuteAdj(widget.app.db).toString();
         _region.text = (p['region'] ?? '').toString();
         showToast(context, I18n.t('set_import_done'));
         setState(() {});
@@ -177,6 +251,8 @@ class _SettingsPageState extends State<SettingsPage> {
     final appPrefs = _prefs(app);
     final accent = (appPrefs['accent'] ?? 'blue').toString();
     final fontSize = (appPrefs['fontSize'] ?? 'medium').toString();
+    final titleAccent = (appPrefs['titleAccent'] ?? 'auto').toString();
+    final animSpeed = (appPrefs['animSpeed'] ?? 'normal').toString();
     final radius = (appPrefs['radius'] ?? 'medium').toString();
     final goalsDone = listOf(app.db, 'goals')
         .where((g) => g['done'] == true || ((g['progress'] ?? 0) as num) >= 100)
@@ -218,16 +294,94 @@ class _SettingsPageState extends State<SettingsPage> {
                 Text(I18n.t('set_general'), style: const TextStyle(fontWeight: FontWeight.w800)),
                 Text(I18n.t('set_general_desc'), style: const TextStyle(fontSize: 12)),
                 const SizedBox(height: 8),
-                TextField(
-                  controller: _country,
-                  maxLength: 80,
+                DropdownButtonFormField<String>(
+                  isExpanded: true,
+                  value: _countryCode,
                   decoration: InputDecoration(labelText: I18n.t('set_country'), border: const OutlineInputBorder()),
+                  items: [
+                    DropdownMenuItem(value: '', child: Text(I18n.t('clk_pick_country'))),
+                    for (final c in countryCodes)
+                      DropdownMenuItem(value: c, child: Text(I18n.ar ? countryNamesAr[c]! : countryNamesEn[c]!)),
+                  ],
+                  onChanged: (v) => setState(() => _countryCode = v ?? ''),
                 ),
                 const SizedBox(height: 8),
                 TextField(
                   controller: _region,
                   maxLength: 100,
                   decoration: InputDecoration(labelText: I18n.t('set_region'), border: const OutlineInputBorder()),
+                ),
+                const SizedBox(height: 8),
+                Text(I18n.t('clk_title'), style: const TextStyle(fontWeight: FontWeight.w800)),
+                Text(I18n.t('clk_sub'), style: const TextStyle(fontSize: 12)),
+                const SizedBox(height: 6),
+                _ClockPreview(app: widget.app),
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: Text(I18n.t('clk_phone')),
+                  subtitle: Text(I18n.t('clk_phone_sub')),
+                  value: _usePhone,
+                  onChanged: (v) {
+                    setState(() => _usePhone = v);
+                    _persistClock();
+                  },
+                ),
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: Text(I18n.t('clk_format')),
+                  trailing: DropdownButton<bool>(
+                    value: _twelve,
+                    items: [
+                      DropdownMenuItem(value: false, child: Text(I18n.t('clk_24'))),
+                      DropdownMenuItem(value: true, child: Text(I18n.t('clk_12'))),
+                    ],
+                    onChanged: (v) {
+                      setState(() => _twelve = v ?? false);
+                      _persistClock();
+                    },
+                  ),
+                ),
+                Row(
+                  children: [
+                    Expanded(
+                      child: TextField(
+                        controller: _hour,
+                        enabled: !_usePhone,
+                        keyboardType: const TextInputType.numberWithOptions(signed: true),
+                        decoration: InputDecoration(labelText: I18n.t('clk_hour'), border: const OutlineInputBorder()),
+                        onChanged: (_) => _persistClock(),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: TextField(
+                        controller: _minute,
+                        enabled: !_usePhone,
+                        keyboardType: const TextInputType.numberWithOptions(signed: true),
+                        decoration: InputDecoration(labelText: I18n.t('clk_minute'), border: const OutlineInputBorder()),
+                        onChanged: (_) => _persistClock(),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                DropdownButtonFormField<String>(
+                  isExpanded: true,
+                  value: _zone,
+                  decoration: InputDecoration(labelText: I18n.t('clk_zone'), border: const OutlineInputBorder()),
+                  items: [
+                    DropdownMenuItem(value: '', child: Text(I18n.t('clk_device_zone'))),
+                    for (final z in {...zoneList(), if (_zone.isNotEmpty) _zone})
+                      DropdownMenuItem(value: z, child: Text(z)),
+                  ],
+                  onChanged: (v) {
+                    setState(() => _zone = v ?? '');
+                    _persistClock();
+                  },
+                ),
+                Padding(
+                  padding: const EdgeInsets.only(top: 4),
+                  child: Text(I18n.t('clk_zone_sub'), style: const TextStyle(fontSize: 12)),
                 ),
                 ListTile(
                   contentPadding: EdgeInsets.zero,
@@ -393,6 +547,106 @@ class _SettingsPageState extends State<SettingsPage> {
                   ],
                   selected: {radius},
                   onSelectionChanged: (v) => _setPref(_prefs(app), 'radius', v.first),
+                ),
+                const SizedBox(height: 14),
+                Text(I18n.t('ap_title'), style: const TextStyle(fontWeight: FontWeight.w800)),
+                Text(I18n.t('ap_title_sub'), style: const TextStyle(fontSize: 12)),
+                const SizedBox(height: 8),
+                SegmentedButton<String>(
+                  segments: [
+                    ButtonSegment(value: 'auto', label: Text(I18n.t('ap_title_auto'))),
+                    ButtonSegment(value: 'custom', label: Text(I18n.t('ap_title_custom'))),
+                  ],
+                  selected: {titleAccent},
+                  onSelectionChanged: (v) => _setPref(_prefs(app), 'titleAccent', v.first),
+                ),
+                if (titleAccent == 'custom') ...[
+                  const SizedBox(height: 8),
+                  Text(I18n.t('ap_title_custom_sub'), style: const TextStyle(fontSize: 12)),
+                  const SizedBox(height: 6),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      for (final k in accents.keys)
+                        InkWell(
+                          customBorder: const CircleBorder(),
+                          onTap: () {
+                            _prefs(app)['titleCustom1'] = accents[k]!.p1;
+                            _prefs(app)['titleCustom2'] = accents[k]!.p2;
+                            app.save();
+                            setState(() {});
+                          },
+                          child: Container(
+                            width: 28,
+                            height: 28,
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              gradient: LinearGradient(colors: [hexColor(accents[k]!.p1), hexColor(accents[k]!.p2)]),
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                ],
+                const SizedBox(height: 10),
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: Text(I18n.t('ap_gloss')),
+                  subtitle: Text(I18n.t('ap_gloss_sub')),
+                  value: appPrefs['gloss'] != false,
+                  onChanged: (v) {
+                    appPrefs['gloss'] = v;
+                    app.save();
+                    setState(() {});
+                  },
+                ),
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: Text(I18n.t('ap_anim')),
+                  subtitle: Text(I18n.t('ap_anim_sub')),
+                  value: animationsOn(app.db),
+                  onChanged: (v) {
+                    appPrefs['animations'] = v;
+                    app.save();
+                    setState(() {});
+                  },
+                ),
+                Text(I18n.t('ap_speed'), style: const TextStyle(fontWeight: FontWeight.w800)),
+                const SizedBox(height: 8),
+                SegmentedButton<String>(
+                  segments: [
+                    ButtonSegment(value: 'fast', label: Text(I18n.t('ap_speed_fast'))),
+                    ButtonSegment(value: 'normal', label: Text(I18n.t('ap_speed_normal'))),
+                    ButtonSegment(value: 'slow', label: Text(I18n.t('ap_speed_slow'))),
+                  ],
+                  selected: {animSpeed},
+                  onSelectionChanged: (v) => _setPref(_prefs(app), 'animSpeed', v.first),
+                ),
+              ],
+            ),
+          ),
+        ),
+        Card(
+          child: Padding(
+            padding: const EdgeInsets.all(14),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(I18n.t('sec_visible'), style: const TextStyle(fontWeight: FontWeight.w800)),
+                Text(I18n.t('sec_visible_sub'), style: const TextStyle(fontSize: 12)),
+                const SizedBox(height: 10),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    for (final sid in const [1, 2, 4, 5, 6, 7, 10])
+                      FilterChip(
+                        label: Text(I18n.t(_sectionKey(sid))),
+                        selected: _sections.contains(sid),
+                        onSelected: (v) => _toggleSection(sid, v),
+                      ),
+                  ],
                 ),
               ],
             ),
@@ -594,6 +848,73 @@ class _AccountPageState extends State<AccountPage> {
             ),
         ],
       ),
+    );
+  }
+}
+
+
+/// Web section names (SECTIONS keys). Section 10 is the Calculator.
+String _sectionKey(int sid) {
+  switch (sid) {
+    case 1:
+      return 'sec_life';
+    case 2:
+      return 'sec_health';
+    case 4:
+      return 'sec_reports';
+    case 5:
+      return 'sec_study';
+    case 6:
+      return 'sec_html';
+    case 7:
+      return 'sec_pdf';
+    default:
+      return 'sec_calc';
+  }
+}
+
+/// The app clock preview (web mlPreviewClock): updates every second from getDisplayNow().
+class _ClockPreview extends StatefulWidget {
+  const _ClockPreview({required this.app});
+  final AppState app;
+
+  @override
+  State<_ClockPreview> createState() => _ClockPreviewState();
+}
+
+class _ClockPreviewState extends State<_ClockPreview> {
+  Timer? _timer;
+
+  @override
+  void initState() {
+    super.initState();
+    _timer = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (mounted) setState(() {});
+    });
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final db = widget.app.db;
+    final zone = clockZone(db);
+    final offset = clockUsePhoneTime(db) ? 0 : (_prefs(widget.app)['timeOffsetMinutes'] as num?)?.toInt() ?? 0;
+    final caption = (zone.isEmpty ? I18n.t('clk_device_zone') : zone) +
+        (offset != 0 ? ' · ${offset > 0 ? '+' : ''}$offset min' : '');
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          clockText(displayNow(db), twelveHour: clockTwelveHour(db), ar: I18n.ar),
+          style: const TextStyle(fontSize: 28, fontWeight: FontWeight.w900, fontFeatures: [FontFeature.tabularFigures()]),
+        ),
+        Text(caption, style: const TextStyle(fontSize: 12)),
+      ],
     );
   }
 }
