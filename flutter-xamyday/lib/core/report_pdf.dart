@@ -1,8 +1,9 @@
 // PDF export of the report (web: html2pdf of #reportContent, with a print fallback).
 // Uses the same ReportData as the Reports screen. Arabic uses Noto Naskh Arabic, English uses
-// Noto Sans; the fonts are fetched by the printing package when the PDF is built.
+// Noto Sans. The fonts are bundled in assets/fonts (SIL Open Font License), so the PDF builds offline.
 import 'dart:typed_data';
 
+import 'package:flutter/services.dart' show rootBundle;
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 import 'package:printing/printing.dart';
@@ -17,9 +18,14 @@ Future<void> shareReportPdf(ReportData data, bool ar) async {
 
 String _fmt(DateTime d) => formatDateOnly(d);
 
+Future<pw.Font> _bundledFont(String file) async {
+  final data = await rootBundle.load('assets/fonts/$file');
+  return pw.Font.ttf(data);
+}
+
 Future<Uint8List> buildReportPdf(ReportData data, bool ar) async {
-  final regular = ar ? await PdfGoogleFonts.notoNaskhArabicRegular() : await PdfGoogleFonts.notoSansRegular();
-  final bold = ar ? await PdfGoogleFonts.notoNaskhArabicBold() : await PdfGoogleFonts.notoSansBold();
+  final regular = await _bundledFont(ar ? 'NotoNaskhArabic-Regular.ttf' : 'NotoSans-Regular.ttf');
+  final bold = await _bundledFont(ar ? 'NotoNaskhArabic-Bold.ttf' : 'NotoSans-Bold.ttf');
   final doc = pw.Document(theme: pw.ThemeData.withFont(base: regular, bold: bold));
 
   String t(String a, String e) => ar ? a : e;

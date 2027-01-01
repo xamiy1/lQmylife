@@ -40,6 +40,8 @@ jobs:
           cp flutter-xamyday/pubspec.yaml flutter_build/pubspec.yaml
           rm -rf flutter_build/lib
           cp -r flutter-xamyday/lib flutter_build/lib
+          rm -rf flutter_build/assets
+          cp -r flutter-xamyday/assets flutter_build/assets
           sed -i "s/^version: .*/version: ${{ inputs.version || '1.0.0+1' }}/" flutter_build/pubspec.yaml
           cp flutter-xamyday/analysis_options.yaml flutter_build/analysis_options.yaml
           rm -rf flutter_build/test
