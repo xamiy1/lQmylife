@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import 'core/appearance.dart';
 import 'core/app_messenger.dart';
 import 'core/app_state.dart';
 import 'core/usage.dart';
@@ -52,18 +53,18 @@ class XamydayApp extends StatelessWidget {
           title: 'xamyday',
           scaffoldMessengerKey: appMessengerKey,
           debugShowCheckedModeBanner: false,
-          theme: ThemeData(
-            colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFF4F7CFF), brightness: Brightness.light),
-            useMaterial3: true,
-          ),
-          darkTheme: ThemeData(
-            colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFF4F7CFF), brightness: Brightness.dark),
-            useMaterial3: true,
-          ),
+          theme: buildAppTheme(appState.db, dark: false),
+          darkTheme: buildAppTheme(appState.db, dark: true),
           themeMode: dark ? ThemeMode.dark : ThemeMode.light,
           builder: (context, child) => Directionality(
             textDirection: I18n.ar ? TextDirection.rtl : TextDirection.ltr,
-            child: child!,
+            // Web font size (body font-small / large): a text scale on the 15px base.
+            child: MediaQuery(
+              data: MediaQuery.of(context).copyWith(
+                textScaler: TextScaler.linear(appearanceTextScale(appState.db)),
+              ),
+              child: child!,
+            ),
           ),
           // Not const: the app rebuilds when data or language changes.
           home: RootGate(),

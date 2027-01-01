@@ -2,6 +2,7 @@
 import 'package:flutter/material.dart';
 
 import '../core/achievements.dart';
+import '../core/appearance.dart';
 import '../core/app_state.dart';
 import '../core/backup.dart';
 import '../core/cloud.dart';
@@ -104,6 +105,13 @@ class _SettingsPageState extends State<SettingsPage> {
     showToast(context, I18n.t('set_saved'));
   }
 
+  /// Appearance settings apply at once (web applyPreferences): save, then the app rebuilds its theme.
+  void _setPref(Map<String, dynamic> p, String key, String value) {
+    p[key] = value;
+    widget.app.save();
+    setState(() {});
+  }
+
   Future<void> _pickDayStart() async {
     final picked = await showTimePicker(context: context, initialTime: _parseHhmm(_dayStart));
     if (picked != null) setState(() => _dayStart = _hhmm(picked));
@@ -166,6 +174,10 @@ class _SettingsPageState extends State<SettingsPage> {
         : 0;
     final usageTotal = usageSeconds > dailyTotal ? usageSeconds : dailyTotal;
     final usageWeek = _weekUsageSeconds(app.db);
+    final appPrefs = _prefs(app);
+    final accent = (appPrefs['accent'] ?? 'blue').toString();
+    final fontSize = (appPrefs['fontSize'] ?? 'medium').toString();
+    final radius = (appPrefs['radius'] ?? 'medium').toString();
     final goalsDone = listOf(app.db, 'goals')
         .where((g) => g['done'] == true || ((g['progress'] ?? 0) as num) >= 100)
         .length;
@@ -316,6 +328,72 @@ class _SettingsPageState extends State<SettingsPage> {
                   ),
                 ),
                 FilledButton(onPressed: _saveGeneral, child: Text(I18n.t('save'))),
+              ],
+            ),
+          ),
+        ),
+        Card(
+          child: Padding(
+            padding: const EdgeInsets.all(14),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(I18n.t('ap_color'), style: const TextStyle(fontWeight: FontWeight.w800)),
+                Text(I18n.t('ap_color_sub'), style: const TextStyle(fontSize: 12)),
+                const SizedBox(height: 10),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    for (final k in accents.keys)
+                      Tooltip(
+                        message: ar ? accentNames[k]![0] : accentNames[k]![1],
+                        child: InkWell(
+                          customBorder: const CircleBorder(),
+                          onTap: () => _setPref(_prefs(app), 'accent', k),
+                          child: Container(
+                            width: 32,
+                            height: 32,
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              gradient: LinearGradient(
+                                colors: [hexColor(accents[k]!.p1), hexColor(accents[k]!.p2)],
+                              ),
+                              border: Border.all(
+                                color: accent == k ? Theme.of(context).colorScheme.onSurface : Colors.transparent,
+                                width: 3,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+                const SizedBox(height: 14),
+                Text(I18n.t('ap_font'), style: const TextStyle(fontWeight: FontWeight.w800)),
+                Text(I18n.t('ap_font_sub'), style: const TextStyle(fontSize: 12)),
+                const SizedBox(height: 8),
+                SegmentedButton<String>(
+                  segments: [
+                    ButtonSegment(value: 'small', label: Text(I18n.t('ap_font_small'))),
+                    ButtonSegment(value: 'medium', label: Text(I18n.t('ap_font_medium'))),
+                    ButtonSegment(value: 'large', label: Text(I18n.t('ap_font_large'))),
+                  ],
+                  selected: {fontSize},
+                  onSelectionChanged: (v) => _setPref(_prefs(app), 'fontSize', v.first),
+                ),
+                const SizedBox(height: 14),
+                Text(I18n.t('ap_radius'), style: const TextStyle(fontWeight: FontWeight.w800)),
+                const SizedBox(height: 8),
+                SegmentedButton<String>(
+                  segments: [
+                    ButtonSegment(value: 'sharp', label: Text(I18n.t('ap_radius_sharp'))),
+                    ButtonSegment(value: 'medium', label: Text(I18n.t('ap_radius_medium'))),
+                    ButtonSegment(value: 'round', label: Text(I18n.t('ap_radius_round'))),
+                  ],
+                  selected: {radius},
+                  onSelectionChanged: (v) => _setPref(_prefs(app), 'radius', v.first),
+                ),
               ],
             ),
           ),
