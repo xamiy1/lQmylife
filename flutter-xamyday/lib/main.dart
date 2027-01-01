@@ -102,9 +102,8 @@ class _RootGateState extends State<RootGate> {
   @override
   Widget build(BuildContext context) {
     if (!_splashDone || !appState.loaded) return const _Splash();
-    final loggedIn = (appState.db['auth'] as Map)['isLoggedIn'] == true;
-    final guestChosen = appState.db['guest'] == true;
-    if (!loggedIn && !guestChosen) return LoginPage();
+    // Local-first: the app opens straight to Home and keeps all data on the device.
+    // Sign-in is linked later (LoginPage stays in the code, see cloudSyncEnabled).
     return Shell();
   }
 }

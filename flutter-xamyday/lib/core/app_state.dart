@@ -10,6 +10,10 @@ import 'util.dart';
 
 /// Holds the whole app data (same DB shape as the web app), saves it locally
 /// on every change and pushes it to the cloud when signed in.
+/// Cloud sync (Supabase) is off for now: the app works fully on the device.
+/// Set to true when sign-in is linked again; nothing else needs to change.
+const bool cloudSyncEnabled = false;
+
 class AppState extends ChangeNotifier {
   Map<String, dynamic> db = defaultDb();
   CloudSession? session;
@@ -25,7 +29,7 @@ class AppState extends ChangeNotifier {
     I18n.lang = (db['preferences'] is Map && (db['preferences'] as Map)['language'] is String)
         ? (db['preferences'] as Map)['language'] as String
         : 'ar';
-    final sess = await Store.readSession();
+    final sess = cloudSyncEnabled ? await Store.readSession() : null;
     if (sess != null) {
       try {
         session = CloudSession.fromJson(sess);
