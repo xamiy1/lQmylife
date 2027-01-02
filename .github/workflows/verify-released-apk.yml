@@ -37,6 +37,11 @@ jobs:
             echo "## minSdkVersion in AndroidManifest.xml"
             unzip -p "$APK" AndroidManifest.xml > /tmp/AndroidManifest.bin
             "$BT/aapt2" dump xmltree --file AndroidManifest.xml "$APK" 2>/dev/null | grep -iE "minSdk|targetSdk|uses-sdk" || echo "no uses-sdk element found"
+            echo "## New UI strings inside the compiled app (count per string)"
+            unzip -p "$APK" lib/arm64-v8a/libapp.so > /tmp/libapp.so 2>/dev/null || true
+            for str in "Subscriptions will be added soon" "Do you want to exit the app" "No notifications right now" "More options" "Add task"; do
+              printf "%s: " "$str"; grep -a -c "$str" /tmp/libapp.so || true
+            done
             echo "## Zip integrity"
             unzip -tq "$APK" || echo "ZIP_FAILED"
             echo "## META-INF entries"
