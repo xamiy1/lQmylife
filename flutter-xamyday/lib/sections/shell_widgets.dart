@@ -183,7 +183,7 @@ Future<void> showGlassMenu(BuildContext context, List<GlassMenuItem> items) {
       opacity: CurvedAnimation(parent: anim, curve: Curves.easeOut),
       child: ScaleTransition(
         scale: Tween<double>(begin: 0.92, end: 1).animate(CurvedAnimation(parent: anim, curve: Curves.easeOutBack)),
-        alignment: AlignmentDirectional.topEnd,
+        alignment: Directionality.of(ctx) == TextDirection.rtl ? Alignment.topLeft : Alignment.topRight,
         child: child,
       ),
     ),
