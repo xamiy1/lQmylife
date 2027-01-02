@@ -78,6 +78,16 @@ jobs:
           open(path, 'w', encoding='utf-8').write(s)
           PY
 
+      - name: Pin minimum Android version to 5.0 (API 21)
+        run: |
+          # Flutter's default minSdk can be higher than older phones. Plugins here need API 21 or later.
+          for f in flutter_build/android/app/build.gradle.kts flutter_build/android/app/build.gradle; do
+            [ -f "$f" ] || continue
+            sed -i -E 's/minSdk(\s*=\s*|\s+)flutter\.minSdkVersion/minSdk\1 21/' "$f"
+            echo "== $f"
+            grep -n "minSdk" "$f" || true
+          done
+
       - name: Skip release lint (lint crashes inside the webview_flutter_android plugin)
         run: |
           # Lint itself fails (NoSuchMethodError inside the lint analyzer) on the plugin's Kotlin
@@ -144,6 +154,27 @@ jobs:
           echo "apksigner: $APKSIGNER"
           "$APKSIGNER" verify --verbose --print-certs "$APK"
           ls -l "$APK"
+
+      - name: Publish APK diagnostics as an issue
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          APK=flutter_build/build/app/outputs/flutter-apk/app-release.apk
+          BT=$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 | sort | tail -n 1)
+          {
+            echo "commit: ${GITHUB_SHA}"
+            ls -l "$APK" || echo "APK missing"
+            sha256sum "$APK" || true
+            echo "--- badging (package, sdk versions, ABIs, permissions)"
+            "$BT/aapt2" dump badging "$APK" | grep -E "^package|sdkVersion|targetSdk|native-code|uses-permission|launchable" || true
+            echo "--- signature"
+            "$BT/apksigner" verify --verbose --print-certs "$APK" || true
+            echo "--- entries"
+            unzip -l "$APK" | grep -E "classes.dex|AndroidManifest|resources.arsc|lib/" | head -n 20 || true
+          } > /tmp/apk-diag.txt 2>&1 || true
+          cat /tmp/apk-diag.txt
+          gh issue create --repo "${{ github.repository }}" --title "xamyday APK diagnostics (${GITHUB_SHA:0:7})" --body-file /tmp/apk-diag.txt || true
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
