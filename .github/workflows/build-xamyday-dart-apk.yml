@@ -176,8 +176,8 @@ jobs:
           APKSIGNER=$(find "$ANDROID_HOME/build-tools" -name apksigner | sort | tail -n 1)
           echo "apksigner: $APKSIGNER"
           "$APKSIGNER" verify --verbose --print-certs --min-sdk-version 24 "$APK" | tee /tmp/verify.txt
-          grep -q "v1 scheme (JAR signing): true" /tmp/verify.txt
           grep -q "v2 scheme (APK Signature Scheme v2): true" /tmp/verify.txt
+          grep -q "v3 scheme (APK Signature Scheme v3): true" /tmp/verify.txt
           ls -l "$APK"
 
       - name: Publish APK diagnostics as an issue
