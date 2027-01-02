@@ -40,6 +40,8 @@ jobs:
           cp flutter-xamyday/pubspec.yaml flutter_build/pubspec.yaml
           rm -rf flutter_build/lib
           cp -r flutter-xamyday/lib flutter_build/lib
+          rm -rf flutter_build/assets
+          cp -r flutter-xamyday/assets flutter_build/assets
           sed -i "s/^version: .*/version: ${{ inputs.version || '1.0.0+1' }}/" flutter_build/pubspec.yaml
           cp flutter-xamyday/analysis_options.yaml flutter_build/analysis_options.yaml
           rm -rf flutter_build/test
@@ -57,8 +59,54 @@ jobs:
           if 'android.permission.INTERNET' not in s:
               s = s.replace('<manifest xmlns:android="http://schemas.android.com/apk/res/android">',
                             '<manifest xmlns:android="http://schemas.android.com/apk/res/android">\n    <uses-permission android:name="android.permission.INTERNET" />', 1)
+          # Google sign-in returns to xamyday://auth-callback (handled in MainActivity).
+          if 'xamyday' not in s or 'auth-callback' not in s:
+              i = s.find('android:name=\".MainActivity\"')
+              if i < 0:
+                  raise SystemExit('MainActivity element not found in AndroidManifest.xml')
+              end = s.find('</activity>', i)
+              if end < 0:
+                  raise SystemExit('closing </activity> not found in AndroidManifest.xml')
+              s = s[:end] + (
+                  '<intent-filter>\n'
+                  '                <action android:name="android.intent.action.VIEW" />\n'
+                  '                <category android:name="android.intent.category.DEFAULT" />\n'
+                  '                <category android:name="android.intent.category.BROWSABLE" />\n'
+                  '                <data android:scheme="xamyday" android:host="auth-callback" />\n'
+                  '            </intent-filter>\n        '
+              ) + s[end:]
+          # Task reminders: notification permission (Android 13+) and re-scheduling after a reboot.
+          for perm in ('android.permission.POST_NOTIFICATIONS', 'android.permission.RECEIVE_BOOT_COMPLETED'):
+              if perm not in s:
+                  s = s.replace('<manifest xmlns:android="http://schemas.android.com/apk/res/android">',
+                                '<manifest xmlns:android="http://schemas.android.com/apk/res/android">\n    <uses-permission android:name="%s" />' % perm, 1)
           open(path, 'w', encoding='utf-8').write(s)
           PY
+
+      - name: Pin minimum Android version to 7.0 (API 24)
+        run: |
+          # The app needs minSdk 24 (Android 7.0): the file_selector_android plugin requires it, and
+          # the manifest merger fails below that. A block appended at the end of the Gradle file
+          # runs after the generated android block, so this minSdk wins.
+          if [ -f flutter_build/android/app/build.gradle.kts ]; then
+            printf '\nandroid { defaultConfig { minSdk = 24 } }\n' >> flutter_build/android/app/build.gradle.kts
+            # Plugins used here (flutter_local_notifications) need core library desugaring.
+            printf '\nandroid { compileOptions { isCoreLibraryDesugaringEnabled = true } }\ndependencies { coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4") }\n' >> flutter_build/android/app/build.gradle.kts
+            tail -n 3 flutter_build/android/app/build.gradle.kts
+          else
+            printf '\nandroid { defaultConfig { minSdk 24 } }\n' >> flutter_build/android/app/build.gradle
+            tail -n 3 flutter_build/android/app/build.gradle
+          fi
+
+      - name: Skip release lint (lint crashes inside the webview_flutter_android plugin)
+        run: |
+          # Lint itself fails (NoSuchMethodError inside the lint analyzer) on the plugin's Kotlin
+          # sources. This only disables the release lint gate; the APK build and analysis still run.
+          if [ -f flutter_build/android/app/build.gradle.kts ]; then
+            printf '\nandroid { lint { checkReleaseBuilds = false } }\n' >> flutter_build/android/app/build.gradle.kts
+          else
+            printf '\nandroid { lint { checkReleaseBuilds false } }\n' >> flutter_build/android/app/build.gradle
+          fi
 
       - name: Install stable signing key
         run: |
@@ -88,10 +136,81 @@ jobs:
         run: exit 1
 
       - name: Build release APK
+        id: build
         working-directory: flutter_build
         run: |
-          flutter build apk --release
-          ls -lh build/app/outputs/flutter-apk/
+          set +e
+          flutter build apk --release > /tmp/build.txt 2>&1
+          code=$?
+          cat /tmp/build.txt
+          echo "code=$code" >> "$GITHUB_OUTPUT"
+          ls -lh build/app/outputs/flutter-apk/ 2>/dev/null
+          exit $code
+
+      - name: Check the APK minSdk is 24 (Android 7.0)
+        run: |
+          BT=$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 | sort | tail -n 1)
+          APK=flutter_build/build/app/outputs/flutter-apk/app-release.apk
+          "$BT/aapt2" dump xmltree --file AndroidManifest.xml "$APK" | tee /tmp/manifest.txt | grep -A3 "uses-sdk"
+          grep -q "minSdkVersion(0x0101020c)=24" /tmp/manifest.txt
+
+      - name: Publish build output when the APK build fails
+        if: failure() && steps.build.outputs.code != '0'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tail -c 60000 /tmp/build.txt > /tmp/build-tail.txt
+          gh issue create --repo "${{ github.repository }}" --title "xamyday Dart APK build output (${GITHUB_SHA:0:7})" --body-file /tmp/build-tail.txt || true
+
+      - name: Sign the APK with v1 and v2 schemes
+        working-directory: flutter_build
+        run: |
+          APK=build/app/outputs/flutter-apk/app-release.apk
+          KS="$HOME/.android/debug.keystore"
+          ALIAS=$(keytool -list -keystore "$KS" -storepass android | sed -n 's/^\([^,]*\), .*PrivateKeyEntry.*/\1/p' | head -n 1)
+          echo "signing alias: $ALIAS"
+          test -n "$ALIAS"
+          BT=$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 | sort | tail -n 1)
+          "$BT/apksigner" sign --ks "$KS" --ks-pass pass:android --ks-key-alias "$ALIAS" --key-pass pass:android \
+            --min-sdk-version 24 --v1-signing-enabled true --v2-signing-enabled true "$APK"
+          unzip -l "$APK" | grep META-INF || echo "no META-INF entries (no v1 signature)"
+
+      - name: Verify the APK is a valid signed package
+        working-directory: flutter_build
+        run: |
+          APK=build/app/outputs/flutter-apk/app-release.apk
+          unzip -tq "$APK"
+          APKSIGNER=$(find "$ANDROID_HOME/build-tools" -name apksigner | sort | tail -n 1)
+          echo "apksigner: $APKSIGNER"
+          "$APKSIGNER" verify --verbose --print-certs --min-sdk-version 24 "$APK" | tee /tmp/verify.txt
+          grep -q "v2 scheme (APK Signature Scheme v2): true" /tmp/verify.txt
+          grep -q "v3 scheme (APK Signature Scheme v3): true" /tmp/verify.txt
+          ls -l "$APK"
+
+      - name: Publish APK diagnostics as an issue
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          APK=flutter_build/build/app/outputs/flutter-apk/app-release.apk
+          BT=$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 | sort | tail -n 1)
+          {
+            echo "commit: ${GITHUB_SHA}"
+            ls -l "$APK" || echo "APK missing"
+            sha256sum "$APK" || true
+            echo "--- badging (package, sdk versions, ABIs, permissions)"
+            "$BT/aapt2" dump badging "$APK" | grep -E "^package|sdkVersion|targetSdk|native-code|uses-permission|launchable" || true
+            echo "--- signature"
+            "$BT/apksigner" verify --verbose --print-certs "$APK" || true
+            echo "--- minSdk in gradle"
+            grep -n "minSdk" flutter_build/android/app/build.gradle* || echo "no minSdk line"
+            echo "--- manifest uses-sdk"
+            grep -A3 "uses-sdk" /tmp/manifest.txt || echo "no uses-sdk in /tmp/manifest.txt"
+            echo "--- entries"
+            unzip -l "$APK" | grep -E "classes.dex|AndroidManifest|resources.arsc|lib/" | head -n 20 || true
+          } > /tmp/apk-diag.txt 2>&1 || true
+          cat /tmp/apk-diag.txt
+          gh issue create --repo "${{ github.repository }}" --title "xamyday APK diagnostics (${GITHUB_SHA:0:7})" --body-file /tmp/apk-diag.txt || true
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4

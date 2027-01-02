@@ -1,5 +1,5 @@
 name: xamyday
-description: xamyday - personal organizer (Dart port of the web app). Zero external plugins.
+description: xamyday - personal organizer (Dart port of the web app). Uses external packages only for PDF (generation and viewing), file access, sharing, the HTML preview WebView and time zones (app clock). Native code is limited to MainActivity (app files directory, and the browser hand-off for Google sign-in).
 publish_to: 'none'
 version: 1.0.0+1
 
@@ -9,6 +9,15 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
+  pdf: ^3.11.1
+  pdfx: ^2.6.0
+  printing: ^5.13.4
+  share_plus: ^10.1.4
+  file_selector: ^1.0.3
+  path_provider: ^2.1.4
+  webview_flutter: ^4.10.0
+  timezone: ^0.9.4
+  flutter_local_notifications: ^17.2.3
 
 dev_dependencies:
   flutter_test:
@@ -16,3 +25,5 @@ dev_dependencies:
 
 flutter:
   uses-material-design: true
+  assets:
+    - assets/fonts/

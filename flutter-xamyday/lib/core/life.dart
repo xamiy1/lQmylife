@@ -69,3 +69,23 @@ class LifeResult {
 
 String achievementNoticeText(AchBadge b) =>
     '${I18n.ar ? 'إنجاز جديد: ' : 'Achievement unlocked: '}${I18n.ar ? b.nameAr : b.nameEn}';
+
+/// preferences.lifeCompletionMode: manual (ask each time) | auto-achievement | normal.
+String lifeCompletionMode(Map<String, dynamic> db) {
+  final m = _prefs(db)['lifeCompletionMode'];
+  return m is String && m.isNotEmpty ? m : 'manual';
+}
+
+/// Web completeLife() outcome, after the user (or the mode) chose a completion type.
+/// achievement=true records a life achievement (addLifeAchievement); false records a normal
+/// completion and pays the normal points once (lifeRewardClaimed).
+Future<LifeResult> applyLifeCompletion(AppState app, String type, Map<String, dynamic> item, bool achievement) async {
+  if (achievement) return addLifeAchievement(app, type, item, normalPoints(app.db, item, type));
+  if (item['lifeRewardClaimed'] != true) {
+    final pts = normalPoints(app.db, item, type);
+    item['lifeRewardClaimed'] = true;
+    app.save();
+    await Rewards.add(app, pts, 'life-completion-$type', claimId: '${type}_${item['id']}_life');
+  }
+  return LifeResult(added: false);
+}

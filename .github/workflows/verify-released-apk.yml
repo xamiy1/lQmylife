@@ -1,0 +1,87 @@
+name: Verify released xamyday Dart APK
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - ".github/workflows/verify-released-apk.yml"
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download the released APK
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download xamyday-dart --repo "${{ github.repository }}" --pattern xamyday-dart.apk --clobber -D /tmp/rel
+          ls -l /tmp/rel/xamyday-dart.apk
+          sha256sum /tmp/rel/xamyday-dart.apk
+
+      - name: Inspect package, signature and entries
+        run: |
+          APK=/tmp/rel/xamyday-dart.apk
+          BT=$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 | sort | tail -n 1)
+          APKSIGNER="$BT/apksigner"
+          {
+            echo "## Package (aapt2)"
+            "$BT/aapt2" dump badging "$APK" | grep -E "^package|sdkVersion|targetSdk|native-code|uses-permission|launchable|application-label:" || true
+            echo "## Signature (apksigner)"
+            "$APKSIGNER" verify --verbose --print-certs "$APK" || echo "APKSIGNER_VERIFY_FAILED"
+            echo "## SHA-256 of downloaded asset"
+            sha256sum "$APK"
+            echo "## minSdkVersion in AndroidManifest.xml"
+            unzip -p "$APK" AndroidManifest.xml > /tmp/AndroidManifest.bin
+            "$BT/aapt2" dump xmltree --file AndroidManifest.xml "$APK" 2>/dev/null | grep -iE "minSdk|targetSdk|uses-sdk" || echo "no uses-sdk element found"
+            echo "## New UI strings inside the compiled app (count per string)"
+            unzip -p "$APK" lib/arm64-v8a/libapp.so > /tmp/libapp.so 2>/dev/null || true
+            for str in "Subscriptions will be added soon" "Do you want to exit the app" "No notifications right now" "Add habit" "Alert at task time" "Task due"; do
+              printf "%s: " "$str"; grep -a -c "$str" /tmp/libapp.so || true
+            done
+            echo "## Duplicate ZIP entries and alignment"
+            python3 - "$APK" <<'PY'
+import sys, zipfile, collections
+z = zipfile.ZipFile(sys.argv[1])
+names = [i.filename for i in z.infolist()]
+dups = [n for n, c in collections.Counter(names).items() if c > 1]
+print("entries:", len(names), "duplicates:", dups or "none")
+for i in z.infolist():
+    if i.filename.endswith(('.so', '.arsc')) or i.filename == 'AndroidManifest.xml':
+        print(i.filename, "compress_type=", i.compress_type, "header_offset=", i.header_offset)
+PY
+            echo "## Certificate validity (keytool)"
+            keytool -printcert -jarfile "$APK" 2>&1 | grep -E "Owner|Valid|Issuer|Signature algorithm" | head -8 || true
+            echo "## Manifest (top)"
+            "$BT/aapt2" dump xmltree --file AndroidManifest.xml "$APK" | head -30
+            echo "## Zip integrity"
+            unzip -tq "$APK" || echo "ZIP_FAILED"
+            echo "## META-INF entries"
+            unzip -l "$APK" | grep META-INF || echo "no META-INF"
+            echo "## Dex / manifest / resources"
+            unzip -l "$APK" | grep -E "classes.dex|AndroidManifest|resources.arsc|assets/flutter_assets/assets/fonts" || true
+          } 2>&1 | tee /tmp/report.txt
+          cat /tmp/report.txt >> "$GITHUB_STEP_SUMMARY"
+          "$APKSIGNER" verify --verbose --print-certs --min-sdk-version 24 "$APK" > /tmp/v21.txt 2>&1
+          cat /tmp/v21.txt
+          grep -q "Verified using v3 scheme (APK Signature Scheme v3): true" /tmp/v21.txt
+          grep -q "Verified using v2 scheme (APK Signature Scheme v2): true" /tmp/v21.txt
+          echo "RESULT: v2 and v3 signatures verified for minSdk 24"
+
+      - name: Publish verification report as an issue
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          {
+            echo "commit: ${GITHUB_SHA}"
+            echo "job status: ${{ job.status }}"
+            cat /tmp/report.txt 2>/dev/null || echo "no report"
+            echo "--- min-sdk 21 verify"
+            cat /tmp/v21.txt 2>/dev/null || echo "no v21 report"
+          } > /tmp/verify-issue.txt
+          gh issue create --repo "${{ github.repository }}" --title "Released APK verification (${GITHUB_SHA:0:7})" --body-file /tmp/verify-issue.txt || true
+# re-run after release update

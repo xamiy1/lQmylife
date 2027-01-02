@@ -1,11 +1,20 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import 'core/appearance.dart';
+import 'core/clock.dart';
+import 'core/sections.dart';
+import 'core/app_messenger.dart';
 import 'core/app_state.dart';
+import 'core/usage.dart';
 import 'core/cloud.dart';
-import 'core/db.dart';
 import 'sections/health_page.dart';
+import 'sections/home_page.dart';
 import 'sections/health_extra_page.dart';
+import 'sections/health_exercise_page.dart';
+import 'sections/calculator_page.dart';
 import 'sections/study_page.dart';
 import 'sections/dashboards_page.dart';
 import 'sections/contacts_page.dart';
@@ -14,18 +23,30 @@ import 'sections/fitlife_page.dart';
 import 'sections/exercise_library_page.dart';
 import 'sections/achievements_page.dart';
 import 'sections/labs_page.dart';
+import 'sections/pdf_page.dart';
+import 'sections/life_page.dart';
+import 'sections/life_list_page.dart' show quickAddItem;
+import 'core/notify.dart';
+import 'sections/html_page.dart';
+import 'sections/media_page.dart';
+import 'sections/settings_page.dart';
 import 'core/i18n.dart';
-import 'core/util.dart';
 import 'sections/common.dart';
 import 'sections/goals_page.dart';
 import 'sections/habits_page.dart';
 import 'sections/notes_page.dart';
 import 'sections/tasks_page.dart';
+import 'sections/shell_widgets.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
-  // Hide the device navigation bar, like the previous build.
-  SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
+  // The status bar stays visible (its area takes the app bar gradient); the navigation bar stays hidden.
+  SystemChrome.setEnabledSystemUIMode(SystemUiMode.manual, overlays: [SystemUiOverlay.top]);
+  SystemChrome.setSystemUIOverlayStyle(const SystemUiOverlayStyle(
+    statusBarColor: Colors.transparent,
+    statusBarIconBrightness: Brightness.light,
+  ));
+  initTimeZones();
   runApp(const XamydayApp());
 }
 
@@ -42,19 +63,20 @@ class XamydayApp extends StatelessWidget {
         final dark = appState.db['dark'] == true;
         return MaterialApp(
           title: 'xamyday',
+          scaffoldMessengerKey: appMessengerKey,
           debugShowCheckedModeBanner: false,
-          theme: ThemeData(
-            colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFF4F7CFF), brightness: Brightness.light),
-            useMaterial3: true,
-          ),
-          darkTheme: ThemeData(
-            colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFF4F7CFF), brightness: Brightness.dark),
-            useMaterial3: true,
-          ),
+          theme: buildAppTheme(appState.db, dark: false),
+          darkTheme: buildAppTheme(appState.db, dark: true),
           themeMode: dark ? ThemeMode.dark : ThemeMode.light,
           builder: (context, child) => Directionality(
             textDirection: I18n.ar ? TextDirection.rtl : TextDirection.ltr,
-            child: child!,
+            // Web font size (body font-small / large): a text scale on the 15px base.
+            child: MediaQuery(
+              data: MediaQuery.of(context).copyWith(
+                textScaler: TextScaler.linear(appearanceTextScale(appState.db)),
+              ),
+              child: child!,
+            ),
           ),
           // Not const: the app rebuilds when data or language changes.
           home: RootGate(),
@@ -86,9 +108,8 @@ class _RootGateState extends State<RootGate> {
   @override
   Widget build(BuildContext context) {
     if (!_splashDone || !appState.loaded) return const _Splash();
-    final loggedIn = (appState.db['auth'] as Map)['isLoggedIn'] == true;
-    final guestChosen = appState.db['guest'] == true;
-    if (!loggedIn && !guestChosen) return LoginPage();
+    // Local-first: the app opens straight to Home and keeps all data on the device.
+    // Sign-in is linked later (LoginPage stays in the code, see cloudSyncEnabled).
     return Shell();
   }
 }
@@ -138,6 +159,14 @@ class _LoginPageState extends State<LoginPage> {
     if (err != null) showToast(context, err);
   }
 
+  Future<void> _signInGoogle() async {
+    setState(() => _busy = true);
+    final err = await appState.signInWithGoogle();
+    if (!mounted) return;
+    setState(() => _busy = false);
+    if (err != null) showToast(context, err);
+  }
+
   Future<void> _reset() async {
     final email = _email.text.trim();
     if (!email.contains('@')) return showToast(context, I18n.t('validation_email'));
@@ -164,13 +193,13 @@ class _LoginPageState extends State<LoginPage> {
             TextField(
               controller: _email,
               keyboardType: TextInputType.emailAddress,
-              decoration: InputDecoration(labelText: I18n.t('email'), border: const OutlineInputBorder()),
+              decoration: InputDecoration(labelText: I18n.t('email'), border: const OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(16)))),
             ),
             const SizedBox(height: 12),
             TextField(
               controller: _password,
               obscureText: true,
-              decoration: InputDecoration(labelText: I18n.t('password'), border: const OutlineInputBorder()),
+              decoration: InputDecoration(labelText: I18n.t('password'), border: const OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(16)))),
               onSubmitted: (_) => _submit(),
             ),
             const SizedBox(height: 16),
@@ -181,6 +210,11 @@ class _LoginPageState extends State<LoginPage> {
             TextButton(
               onPressed: () => setState(() => _create = !_create),
               child: Text(_create ? I18n.t('sign_in') : I18n.t('sign_up')),
+            ),
+            const SizedBox(height: 8),
+            OutlinedButton(
+              onPressed: _busy ? null : _signInGoogle,
+              child: Text(I18n.t('continue_google')),
             ),
             TextButton(onPressed: _reset, child: Text(I18n.t('forgot_password'))),
             const SizedBox(height: 12),
@@ -204,12 +238,176 @@ class Shell extends StatefulWidget {
   State<Shell> createState() => _ShellState();
 }
 
+/// The app clock shown in the app bar (web datetime bar, updateDateTime()): application time, updated every second.
+class _ClockBar extends StatefulWidget {
+  const _ClockBar({required this.app});
+  final AppState app;
+
+  @override
+  State<_ClockBar> createState() => _ClockBarState();
+}
+
+class _ClockBarState extends State<_ClockBar> {
+  Timer? _timer;
+
+  @override
+  void initState() {
+    super.initState();
+    _timer = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (mounted) setState(() {});
+    });
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final now = displayNow(widget.app.db);
+    return Text(
+      clockText(now, twelveHour: clockTwelveHour(widget.app.db), ar: I18n.ar),
+      style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, fontFeatures: [FontFeature.tabularFigures()]),
+    );
+  }
+}
+
 class _ShellState extends State<Shell> {
   String _section = 'home';
+  late final UsageTracker _usage = UsageTracker(appState);
 
-  static const List<String> _order = ['home', 'tasks', 'habits', 'notes', 'goals', 'health_dashboard', 'reports', 'fitlife', 'exercise_library', 'weekly_plans', 'water', 'sleep', 'exercise', 'weight', 'study_dashboard', 'study_tasks', 'study_timer', 'grades', 'calc', 'contacts', 'achievements', 'chemistry_lab', 'physics_space', 'account', 'settings'];
+  @override
+  void initState() {
+    super.initState();
+    _usage.start();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      Reminders.requestPermission().then((_) => Reminders.syncTasks(appState.db));
+    });
+  }
 
-  String _title() => I18n.t(_section);
+  @override
+  void dispose() {
+    _usage.stop();
+    super.dispose();
+  }
+
+  /// Drawer order, grouped by web section (life 1, health 2, reports 4, calculator 10, study 5, HTML 6, PDF 7).
+  static const List<String> _order = ['home', 'life_organizing', 'tasks', 'habits', 'notes', 'goals', 'health_dashboard', 'water', 'sleep', 'exercise', 'weight', 'exercise_library', 'weekly_plans', 'reports', 'calc', 'study_dashboard', 'study_tasks', 'study_timer', 'grades', 'achievements', 'chemistry_lab', 'physics_space', 'html_playground', 'html_projects', 'pdf_reader', 'pdf_library', 'contacts', 'media', 'account', 'settings'];
+
+  /// Header text for each section group in the drawer (web section names).
+  static const Map<int, String> _sectionHeader = {
+    1: 'sec_life',
+    2: 'sec_health',
+    4: 'sec_reports',
+    10: 'sec_calc',
+    5: 'sec_study',
+    6: 'sec_html',
+    7: 'sec_pdf',
+  };
+
+  /// Main sections (group headers) that are collapsible; collapsed groups hide their pages.
+  final Set<int> _collapsedSections = {};
+
+  /// Bottom bar entries (Life organizing and its pages; Home).
+  static const List<SectionNavItem> _navBar = [
+    SectionNavItem('home', 'home', Icons.home_rounded),
+    SectionNavItem('life_organizing', 'sec_life', Icons.dashboard_rounded),
+    SectionNavItem('tasks', 'tasks', Icons.check_circle_outline),
+    SectionNavItem('habits', 'habits', Icons.repeat),
+    SectionNavItem('notes', 'notes', Icons.sticky_note_2_outlined),
+    SectionNavItem('goals', 'goals', Icons.flag_outlined),
+  ];
+
+  /// Drawer: main sections with a small arrow that shows or hides their pages (sub-sections).
+  /// Pages without a section (home, contacts, media, account, settings) are top-level rows.
+  List<Widget> _drawerItems(BuildContext context, void Function(VoidCallback) refresh) {
+    final cs = Theme.of(context).colorScheme;
+    final rows = <Widget>[];
+    final visible = _order.where((s) => _drawerAllowed(s) && pageVisible(appState.db, s)).toList();
+    var i = 0;
+    while (i < visible.length) {
+      final sec = pageSection[visible[i]];
+      if (sec == null) {
+        rows.add(_drawerTile(context, visible[i], sub: false));
+        i++;
+        continue;
+      }
+      final group = <String>[];
+      while (i < visible.length && pageSection[visible[i]] == sec) {
+        group.add(visible[i]);
+        i++;
+      }
+      final collapsed = _collapsedSections.contains(sec);
+      rows.add(InkWell(
+        onTap: () => refresh(() {
+          if (collapsed) {
+            _collapsedSections.remove(sec);
+          } else {
+            _collapsedSections.add(sec);
+          }
+        }),
+        child: Padding(
+          padding: const EdgeInsetsDirectional.fromSTEB(16, 12, 8, 6),
+          child: Row(children: [
+            Expanded(
+              child: Text(
+                I18n.t(_sectionHeader[sec]!),
+                style: TextStyle(fontSize: 13, fontWeight: FontWeight.w900, color: cs.primary),
+              ),
+            ),
+            AnimatedRotation(
+              turns: collapsed ? -0.25 : 0,
+              duration: const Duration(milliseconds: 200),
+              child: Icon(Icons.keyboard_arrow_down_rounded, size: 20, color: cs.primary),
+            ),
+          ]),
+        ),
+      ));
+      rows.add(AnimatedSize(
+        duration: const Duration(milliseconds: 220),
+        curve: Curves.easeOutCubic,
+        alignment: Alignment.topCenter,
+        child: collapsed
+            ? const SizedBox(width: double.infinity, height: 0)
+            : Column(children: [for (final p in group) _drawerTile(context, p, sub: true)]),
+      ));
+    }
+    return rows;
+  }
+
+  Widget _drawerTile(BuildContext context, String s, {required bool sub}) {
+    return ListTile(
+      selected: _section == s,
+      contentPadding: EdgeInsetsDirectional.only(start: sub ? 28 : 16, end: 16),
+      leading: Icon(_iconFor(s), size: 20),
+      title: Text(I18n.t(s)),
+      onTap: () {
+        Scaffold.of(context).closeDrawer();
+        _open(s);
+      },
+    );
+  }
+
+  /// Web navigate(): a page whose section is switched off opens Home instead.
+  void _open(String s) => setState(() => _section = pageVisible(appState.db, s) ? s : 'home');
+
+  /// The bottom-bar entry for the current page ('' when the page has none).
+  String _navActive() {
+    if (_navBar.any((e) => e.page == _section)) return _section;
+    if (pageSection[_section] == 1) return 'life_organizing';
+    return '';
+  }
+
+  /// Drawer pages: Life pages, plus Home, Account and Settings. Other sections and Contacts/Media are hidden.
+  bool _drawerAllowed(String s) => pageSection[s] != null || const {'home', 'account', 'settings'}.contains(s);
+
+  Future<void> _confirmExit() async {
+    final ok = await confirmDialog(context, I18n.t('exit_app'), I18n.t('exit_confirm'));
+    if (ok) SystemNavigator.pop();
+  }
+
 
   Widget _body() {
     switch (_section) {
@@ -226,7 +424,7 @@ class _ShellState extends State<Shell> {
       case 'study_dashboard':
         return StudyDashboardPage(app: appState);
       case 'exercise':
-        return ExercisePage(app: appState);
+        return ExerciseLandingPage(app: appState);
       case 'weight':
         return WeightPage(app: appState);
       case 'study_tasks':
@@ -249,19 +447,35 @@ class _ShellState extends State<Shell> {
         return WeeklyPlansPage(app: appState);
       case 'achievements':
         return AchievementsPage(app: appState);
+      case 'life_organizing':
+        return LifeOrganizingPage(app: appState, onOpen: _open);
+      case 'pdf_reader':
+        return PdfReaderPage(app: appState);
+      case 'pdf_library':
+        return PdfLibraryPage(app: appState);
+      case 'html_playground':
+        return HtmlPlaygroundPage(app: appState);
+      case 'html_projects':
+        return HtmlProjectsPage(app: appState);
+      case 'media':
+        return const MediaPage();
       case 'chemistry_lab':
         return const LabPlaceholderPage(
           titleAr: 'المختبر الكيميائي',
           titleEn: 'Chemical laboratory',
-          bodyAr: 'بيئة مختبرية كيميائية تفاعلية. هذا القسم قيد الإعداد ولم يُفعَّل بعد.',
-          bodyEn: 'Interactive chemical laboratory. This section is being prepared and is not active yet.',
+          headAr: 'بيئة مختبرية كيميائية تفاعلية',
+          headEn: 'Interactive chemical laboratory',
+          bodyAr: 'سيضم هذا القسم بيئة مختبرية تعليمية لاستكشاف العناصر الكيميائية واختبار خصائصها وتفاعلاتها بصورة تفاعلية.',
+          bodyEn: 'An educational laboratory environment for exploring chemical elements and testing their properties and reactions.',
         );
       case 'physics_space':
         return const LabPlaceholderPage(
           titleAr: 'الفيزياء والفضاء',
           titleEn: 'Physics & space',
-          bodyAr: 'عروض وتجارب فيزيائية وفضائية. هذا القسم قيد الإعداد ولم يُفعَّل بعد.',
-          bodyEn: 'Physics and space presentations. This section is being prepared and is not active yet.',
+          headAr: 'عروض وتجارب فيزيائية وفضائية',
+          headEn: 'Physics and space presentations',
+          bodyAr: 'سيقدم هذا القسم عروضاً وتجارب مرئية تفاعلية في الفيزياء والفضاء والظواهر الكونية.',
+          bodyEn: 'Visual interactive presentations and demonstrations about physics, space and cosmic phenomena.',
         );
       case 'water':
         return WaterPage(app: appState);
@@ -272,42 +486,138 @@ class _ShellState extends State<Shell> {
       case 'settings':
         return SettingsPage(app: appState);
       default:
-        return HomePage(app: appState, onOpen: (s) => setState(() => _section = s));
+        return HomePage(app: appState, onOpen: _open);
     }
+  }
+
+  Widget _toolbar(BuildContext context) {
+    return Material(
+      color: Theme.of(context).colorScheme.surface,
+      child: Row(children: [
+        ThemeToggleButton(app: appState),
+        NoticeButton(app: appState),
+        Tooltip(
+          message: I18n.t('subscription'),
+          child: IconButton(
+            onPressed: () => showSubscriptionDialog(context),
+            icon: const Icon(Icons.workspace_premium_outlined),
+          ),
+        ),
+        _SyncBadge(app: appState),
+        const Spacer(),
+        Tooltip(
+          message: I18n.t('account'),
+          child: IconButton(
+            onPressed: () => _open('account'),
+            icon: const Icon(Icons.account_circle_outlined),
+          ),
+        ),
+        Tooltip(
+          message: I18n.t('exit_app'),
+          child: IconButton(onPressed: _confirmExit, icon: const Icon(Icons.logout_rounded)),
+        ),
+      ]),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
+    final keyboardOpen = MediaQuery.viewInsetsOf(context).bottom > 0;
+    final colors = titleColors(appState.db);
     return Scaffold(
       appBar: AppBar(
-        title: Text(_title()),
+        foregroundColor: Colors.white,
+        // The gradient fills the status bar area too, so the bar blends with the app colours.
+        flexibleSpace: DecoratedBox(
+          decoration: BoxDecoration(gradient: LinearGradient(colors: colors)),
+        ),
+        title: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Text('xamyday', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w900)),
+            Opacity(opacity: 0.9, child: _ClockBar(app: appState)),
+          ],
+        ),
         actions: [
-          Padding(
-            padding: const EdgeInsets.only(right: 12),
-            child: Center(child: _SyncBadge(app: appState)),
+          Tooltip(
+            message: I18n.t('more_options'),
+            child: IconButton(
+              icon: const Icon(Icons.more_vert_rounded),
+              onPressed: () => showGlassMenu(context, [
+                GlassMenuItem(
+                  icon: Icons.add_task_rounded,
+                  label: I18n.t('quick_add_task'),
+                  onTap: () => quickAddItem(context, appState, 'tasks'),
+                ),
+                GlassMenuItem(
+                  icon: Icons.repeat_rounded,
+                  label: I18n.t('quick_add_habit'),
+                  onTap: () => quickAddItem(context, appState, 'habits'),
+                ),
+                GlassMenuItem(
+                  icon: Icons.sticky_note_2_outlined,
+                  label: I18n.t('quick_add_note'),
+                  onTap: () => quickAddItem(context, appState, 'notes'),
+                ),
+                GlassMenuItem(
+                  icon: Icons.flag_outlined,
+                  label: I18n.t('quick_add_goal'),
+                  onTap: () => quickAddItem(context, appState, 'goals'),
+                ),
+              ]),
+            ),
           ),
         ],
       ),
       drawer: Drawer(
         child: SafeArea(
-          child: ListView(
-            children: [
-              const DrawerHeader(child: Text('xamyday', style: TextStyle(fontSize: 26, fontWeight: FontWeight.w900))),
-              for (final s in _order)
-                ListTile(
-                  selected: _section == s,
-                  leading: Icon(_iconFor(s)),
-                  title: Text(I18n.t(s)),
-                  onTap: () {
-                    Navigator.pop(context);
-                    setState(() => _section = s);
-                  },
-                ),
-            ],
+          child: StatefulBuilder(
+            builder: (ctx, refresh) => ListView(
+              padding: EdgeInsets.zero,
+              children: [
+                const DrawerHeader(child: Text('xamyday', style: TextStyle(fontSize: 26, fontWeight: FontWeight.w900))),
+                ..._drawerItems(ctx, refresh),
+              ],
+            ),
           ),
         ),
       ),
-      body: SafeArea(child: _body()),
+      // Tapping outside a field closes the keyboard; the bottom bar hides while it is open,
+      // so the keyboard does not push the bar around.
+      body: GestureDetector(
+        behavior: HitTestBehavior.translucent,
+        onTap: () => FocusManager.instance.primaryFocus?.unfocus(),
+        child: SafeArea(
+          bottom: false,
+          child: Column(children: [
+            _toolbar(context),
+            const FadeDivider(),
+            Expanded(
+              child: AnimatedSwitcher(
+                duration: const Duration(milliseconds: 320),
+                switchInCurve: Curves.easeOutCubic,
+                switchOutCurve: Curves.easeInCubic,
+                transitionBuilder: (child, anim) => FadeTransition(
+                  opacity: anim,
+                  child: SlideTransition(
+                    position: Tween<Offset>(begin: const Offset(0, 0.03), end: Offset.zero).animate(anim),
+                    child: child,
+                  ),
+                ),
+                child: KeyedSubtree(key: ValueKey<String>(_section), child: _body()),
+              ),
+            ),
+          ]),
+        ),
+      ),
+      bottomNavigationBar: keyboardOpen
+          ? null
+          : SectionNavBar(
+              items: [for (final e in _navBar) if (pageVisible(appState.db, e.page)) e],
+              active: _navActive(),
+              onTap: _open,
+            ),
     );
   }
 
@@ -349,6 +659,18 @@ class _ShellState extends State<Shell> {
         return Icons.calendar_view_week_outlined;
       case 'achievements':
         return Icons.emoji_events_outlined;
+      case 'life_organizing':
+        return Icons.dashboard_outlined;
+      case 'pdf_reader':
+        return Icons.picture_as_pdf_outlined;
+      case 'pdf_library':
+        return Icons.library_books_outlined;
+      case 'html_playground':
+        return Icons.code;
+      case 'html_projects':
+        return Icons.folder_special_outlined;
+      case 'media':
+        return Icons.slideshow_outlined;
       case 'chemistry_lab':
         return Icons.science_outlined;
       case 'physics_space':
@@ -400,190 +722,3 @@ class _SyncBadge extends StatelessWidget {
   }
 }
 
-class HomePage extends StatelessWidget {
-  const HomePage({super.key, required this.app, required this.onOpen});
-  final AppState app;
-  final void Function(String) onOpen;
-
-  @override
-  Widget build(BuildContext context) {
-    final tasks = listOf(app.db, 'tasks');
-    final habits = listOf(app.db, 'habits');
-    final notes = listOf(app.db, 'notes');
-    final goals = listOf(app.db, 'goals');
-    final done = tasks.where((t) => t['done'] == true).length;
-    final habitDone = habits.where((h) => h['done'] == true).length;
-    int pct(int a, int b) => b == 0 ? 0 : (a / b * 100).round();
-    final hour = DateTime.now().hour;
-    final greeting = hour < 12
-        ? (I18n.ar ? 'صباح الخير' : 'Good morning')
-        : hour < 17
-            ? (I18n.ar ? 'نهارك سعيد' : 'Have a nice day')
-            : (I18n.ar ? 'مساء الخير' : 'Good evening');
-    final cards = [
-      (I18n.t('tasks'), '$done/${tasks.length}', 'tasks', pct(done, tasks.length)),
-      (I18n.t('habits'), '$habitDone/${habits.length}', 'habits', pct(habitDone, habits.length)),
-      (I18n.t('notes'), '${notes.length}', 'notes', 0),
-      (I18n.t('goals'), '${goals.length}', 'goals', 0),
-      _waterCard(app),
-      _sleepCard(app),
-      _exerciseCard(app),
-      _studyCard(app),
-    ];
-    return ListView(
-      padding: const EdgeInsets.all(16),
-      children: [
-        Text(greeting, style: Theme.of(context).textTheme.headlineSmall),
-        const SizedBox(height: 4),
-        Text(todayKey(), style: Theme.of(context).textTheme.bodySmall),
-        const SizedBox(height: 16),
-        GridView.count(
-          crossAxisCount: 2,
-          shrinkWrap: true,
-          physics: const NeverScrollableScrollPhysics(),
-          mainAxisSpacing: 10,
-          crossAxisSpacing: 10,
-          childAspectRatio: 1.5,
-          children: [
-            for (final c in cards)
-              Card(
-                child: InkWell(
-                  borderRadius: BorderRadius.circular(12),
-                  onTap: () => onOpen(c.$3),
-                  child: Padding(
-                    padding: const EdgeInsets.all(12),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Text(c.$1, style: const TextStyle(fontWeight: FontWeight.w700)),
-                        Text(c.$2, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w900)),
-                        LinearProgressIndicator(value: c.$4 / 100),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-          ],
-        ),
-      ],
-    );
-  }
-}
-
-// Summary cards for the home screen; values come from the same fields the section pages write.
-(String, String, String, int) _waterCard(AppState app) {
-  final rec = (app.db['waterDaily'] as Map?)?[healthDayKey(app.db)] as Map?;
-  final intake = ((rec?['intakeMl'] ?? 0) as num).toDouble();
-  final goal = ((app.db['waterGoalMl'] ?? 2000) as num).toDouble();
-  final pct = goal <= 0 ? 0 : (intake / goal * 100).clamp(0, 100).round();
-  return (I18n.t('water'), '${intake.round()}/${goal.round()} ml', 'water', pct);
-}
-
-(String, String, String, int) _sleepCard(AppState app) {
-  final h = ((((app.db['sleep'] as Map?) ?? const {})[healthDayKey(app.db)]) ?? 0) as num;
-  final target = ((app.db['preferences'] as Map?)?['sleepGoalHours'] ?? 8) as num;
-  final pct = target <= 0 ? 0 : (h / target * 100).clamp(0, 100).round();
-  return (I18n.t('sleep'), h > 0 ? '${h.toStringAsFixed(1)} h' : '—', 'sleep', pct);
-}
-
-(String, String, String, int) _exerciseCard(AppState app) {
-  final today = todayKey();
-  final mins = listOf(app.db, 'exercises')
-      .where((e) => e['date'] == today)
-      .fold<int>(0, (a, e) => a + ((e['minutes'] ?? 0) as num).toInt());
-  return (I18n.t('exercise'), '$mins min', 'exercise', mins > 0 ? 100 : 0);
-}
-
-(String, String, String, int) _studyCard(AppState app) {
-  final study = app.db['study'] as Map?;
-  final tasks = ((study?['tasks'] as List?) ?? const []).whereType<Map>().toList();
-  final done = tasks.where((t) => t['done'] == true).length;
-  return (I18n.t('study_tasks'), '$done/${tasks.length}', 'study_tasks', tasks.isEmpty ? 0 : (done / tasks.length * 100).round());
-}
-
-class AccountPage extends StatelessWidget {
-  const AccountPage({super.key, required this.app});
-  final AppState app;
-
-  @override
-  Widget build(BuildContext context) {
-    final auth = app.db['auth'] as Map;
-    final signedIn = auth['isLoggedIn'] == true;
-    return ListView(
-      padding: const EdgeInsets.all(16),
-      children: [
-        Text(I18n.t('account'), style: Theme.of(context).textTheme.headlineSmall),
-        const SizedBox(height: 12),
-        Card(
-          child: ListTile(
-            leading: const Icon(Icons.person),
-            title: Text(signedIn ? '${I18n.t('signed_in_as')}: ${auth['email']}' : I18n.t('skip_login')),
-          ),
-        ),
-        Card(
-          child: ListTile(
-            leading: const Icon(Icons.restart_alt),
-            title: Text(I18n.t('reset_account')),
-            onTap: () async {
-              final ok = await confirmDialog(context, I18n.t('reset_account'), I18n.t('reset_account_msg'));
-              if (!ok) return;
-              app.resetData();
-              if (context.mounted) showToast(context, I18n.t('reset_done'));
-            },
-          ),
-        ),
-        if (signedIn)
-          Card(
-            child: ListTile(
-              leading: const Icon(Icons.logout),
-              title: Text(I18n.t('logout')),
-              onTap: () async {
-                final ok = await confirmDialog(context, I18n.t('logout'), I18n.t('logout_confirm'));
-                if (!ok) return;
-                await app.signOut(keepLocal: true);
-              },
-            ),
-          ),
-      ],
-    );
-  }
-}
-
-class SettingsPage extends StatelessWidget {
-  const SettingsPage({super.key, required this.app});
-  final AppState app;
-
-  @override
-  Widget build(BuildContext context) {
-    return ListView(
-      padding: const EdgeInsets.all(16),
-      children: [
-        Text(I18n.t('settings'), style: Theme.of(context).textTheme.headlineSmall),
-        const SizedBox(height: 12),
-        Card(
-          child: ListTile(
-            leading: const Icon(Icons.translate),
-            title: Text(I18n.t('language')),
-            trailing: SegmentedButton<String>(
-              segments: const [
-                ButtonSegment(value: 'ar', label: Text('العربية')),
-                ButtonSegment(value: 'en', label: Text('English')),
-              ],
-              selected: {I18n.lang},
-              onSelectionChanged: (s) => app.setLanguage(s.first),
-            ),
-          ),
-        ),
-        Card(
-          child: SwitchListTile(
-            secondary: const Icon(Icons.dark_mode_outlined),
-            title: Text(I18n.t('dark_mode')),
-            value: app.db['dark'] == true,
-            onChanged: (v) => app.setDark(v),
-          ),
-        ),
-      ],
-    );
-  }
-}

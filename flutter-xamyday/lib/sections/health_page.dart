@@ -232,6 +232,38 @@ class _WaterPageState extends State<WaterPage> {
     }
   }
 
+  /// Web healthWaterClearExtra: removes only the amount above goal, newest entries first.
+  /// Earned rewards and the goal completion record are left unchanged.
+  Future<void> _removeExtra(String key) async {
+    final r = _waterRecord(_db, key);
+    final goal = _goal;
+    final intake = (r['intakeMl'] as num).toInt();
+    final excess = max(0, intake - goal);
+    if (excess == 0) {
+      showToast(context, tr('لا توجد كمية ماء إضافية لحذفها', 'There is no extra water to remove'));
+      return;
+    }
+    final ok = await confirmDialog(
+      context,
+      tr('حذف الماء الإضافي', 'Remove extra water'),
+      '${tr('سيتم حذف كمية الماء التي تتجاوز هدف اليوم فقط، مع الاحتفاظ بكمية الهدف وسجل المكافآت المكتسبة.', 'Only the amount above today’s goal will be removed. Your goal intake and already-earned rewards will remain.')}\n\n${waterUnitText(excess, _prefUnit())}',
+    );
+    if (!ok || !mounted) return;
+    final logs = r['logs'] as List;
+    var remove = excess;
+    for (var i = logs.length - 1; i >= 0 && remove > 0; i--) {
+      final entry = logs[i] as Map;
+      final ml = ((entry['ml'] ?? 0) as num).toInt();
+      final take = min(max(0, ml), remove);
+      entry['ml'] = ml - take;
+      remove -= take;
+      if ((entry['ml'] as num) <= 0) logs.removeAt(i);
+    }
+    r['intakeMl'] = min(intake, goal);
+    widget.app.save();
+    setState(() {});
+  }
+
   Future<void> _editGoal() async {
     if (_locked) return showToast(context, tr('الهدف مقفل لمدة 24 ساعة من آخر حفظ', 'Goal is locked for 24 hours after saving'));
     final unit = _prefUnit();
@@ -324,7 +356,7 @@ class _WaterPageState extends State<WaterPage> {
                       child: TextField(
                         controller: _amount,
                         keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                        decoration: InputDecoration(hintText: _entryUnit == 'l' ? '0.25' : '250', border: const OutlineInputBorder()),
+                        decoration: InputDecoration(hintText: _entryUnit == 'l' ? '0.25' : '250', border: const OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(16)))),
                       ),
                     ),
                     const SizedBox(width: 8),
@@ -364,7 +396,7 @@ class _WaterPageState extends State<WaterPage> {
                 Text(waterUnitText(goal, unit), style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800)),
                 const SizedBox(height: 6),
                 Text(_locked
-                    ? '${tr('يمكن تعديل الهدف بعد: ', 'Goal can be changed after: ')}${unlockAt.day}/${unlockAt.month}/${unlockAt.year} ${_hm(unlockAt)}'
+                    ? '${tr('يمكن تعديل الهدف بعد: ', 'Goal can be changed after: ')}${formatDateTime(unlockAt.millisecondsSinceEpoch)}'
                     : tr('بعد حفظ الهدف يُقفل لمدة 24 ساعة.', 'After saving, the goal is locked for 24 hours.')),
               ],
             ),
@@ -383,6 +415,12 @@ class _WaterPageState extends State<WaterPage> {
                 const SizedBox(height: 4),
                 Text('${tr('وحدات المكافأة المحتسبة', 'Rewarded 500 ml units')}: ${r['extraRewardedUnits'] ?? 0}',
                     style: const TextStyle(fontSize: 12)),
+                const SizedBox(height: 10),
+                // Web healthWaterClearExtra: disabled when intake is at or below goal.
+                OutlinedButton(
+                  onPressed: (intake <= goal || _busy) ? null : () => _removeExtra(key),
+                  child: Text(tr('حذف الماء الإضافي لهذا اليوم', 'Remove today’s extra water')),
+                ),
               ],
             ),
           ),
@@ -437,6 +475,17 @@ class _SleepPageState extends State<SleepPage> {
   final TextEditingController _target = TextEditingController();
 
   Map<String, dynamic> get _db => widget.app.db;
+
+  @override
+  void initState() {
+    super.initState();
+    // Web: value=todayH||'' and value=target (default 8).
+    final h = _sleepOf(healthDayKey(_db));
+    _hours.text = h > 0 ? _numText(h) : '';
+    _target.text = _numText(((_db['preferences'] as Map)['sleepGoalHours'] ?? 8) as num);
+  }
+
+  static String _numText(num v) => v == v.roundToDouble() ? v.toInt().toString() : v.toString();
 
   double _sleepOf(String key) => ((_db['sleep'] as Map?)?[key] as num?)?.toDouble() ?? 0;
 
@@ -503,7 +552,7 @@ class _SleepPageState extends State<SleepPage> {
                       child: TextField(
                         controller: _hours,
                         keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                        decoration: InputDecoration(hintText: todayH > 0 ? '$todayH' : tr('عدد الساعات', 'Hours slept'), border: const OutlineInputBorder()),
+                        decoration: InputDecoration(hintText: todayH > 0 ? '$todayH' : tr('عدد الساعات', 'Hours slept'), border: const OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(16)))),
                       ),
                     ),
                     const SizedBox(width: 8),
@@ -548,7 +597,7 @@ class _SleepPageState extends State<SleepPage> {
                                   height: (x.hours / maxH * 90).clamp(4, 90).toDouble(),
                                   decoration: BoxDecoration(
                                     color: Theme.of(context).colorScheme.primary,
-                                    borderRadius: BorderRadius.circular(4),
+                                    borderRadius: BorderRadius.circular(16),
                                   ),
                                 ),
                                 const SizedBox(height: 4),
@@ -579,7 +628,7 @@ class _SleepPageState extends State<SleepPage> {
                       child: TextField(
                         controller: _target,
                         keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                        decoration: InputDecoration(hintText: '$targetNow', border: const OutlineInputBorder()),
+                        decoration: InputDecoration(hintText: '$targetNow', border: const OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(16)))),
                       ),
                     ),
                     const SizedBox(width: 8),

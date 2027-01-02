@@ -5,10 +5,16 @@ import 'package:flutter/foundation.dart';
 import 'cloud.dart';
 import 'db.dart';
 import 'i18n.dart';
+import 'notify.dart';
 import 'store.dart';
+import 'util.dart';
 
 /// Holds the whole app data (same DB shape as the web app), saves it locally
 /// on every change and pushes it to the cloud when signed in.
+/// Cloud sync (Supabase) is off for now: the app works fully on the device.
+/// Set to true when sign-in is linked again; nothing else needs to change.
+const bool cloudSyncEnabled = false;
+
 class AppState extends ChangeNotifier {
   Map<String, dynamic> db = defaultDb();
   CloudSession? session;
@@ -20,10 +26,11 @@ class AppState extends ChangeNotifier {
   Future<void> load() async {
     final saved = await Store.readDb();
     if (saved != null) db = normalizeDb(saved);
+    _syncDateFormat();
     I18n.lang = (db['preferences'] is Map && (db['preferences'] as Map)['language'] is String)
         ? (db['preferences'] as Map)['language'] as String
         : 'ar';
-    final sess = await Store.readSession();
+    final sess = cloudSyncEnabled ? await Store.readSession() : null;
     if (sess != null) {
       try {
         session = CloudSession.fromJson(sess);
@@ -40,8 +47,15 @@ class AppState extends ChangeNotifier {
   }
 
   /// Saves locally right away and schedules a cloud push.
+  void _syncDateFormat() {
+    final p = db['preferences'];
+    dateFormatPref = (p is Map && p['dateFormat'] is String) ? p['dateFormat'] as String : 'auto';
+  }
+
   void save() {
+    _syncDateFormat();
     Store.writeDb(db);
+    Reminders.scheduleSoon(db);
     if (session != null) {
       _pushTimer?.cancel();
       _pushTimer = Timer(const Duration(milliseconds: 1200), pushToCloud);
@@ -65,15 +79,29 @@ class AppState extends ChangeNotifier {
       final s = create
           ? await Cloud.signUp(email, password)
           : await Cloud.signIn(email, password);
-      session = s;
-      db['auth'] = {'username': (db['auth'] as Map)['username'] ?? '', 'isLoggedIn': true, 'email': s.email, 'uid': s.uid};
-      await Store.writeSession(s.toJson());
-      await pullFromCloud();
-      notifyListeners();
-      return null;
+      return await _finishSignIn(s);
     } on CloudException catch (e) {
       return _friendly(e.message);
     }
+  }
+
+  /// Google sign-in through the browser (Supabase OAuth).
+  Future<String?> signInWithGoogle() async {
+    try {
+      return await _finishSignIn(await Cloud.signInWithGoogle());
+    } on CloudException catch (e) {
+      if (e.message == 'GOOGLE_CANCELLED') return null;
+      return _friendly(e.message);
+    }
+  }
+
+  Future<String?> _finishSignIn(CloudSession s) async {
+    session = s;
+    db['auth'] = {'username': (db['auth'] as Map)['username'] ?? '', 'isLoggedIn': true, 'email': s.email, 'uid': s.uid};
+    await Store.writeSession(s.toJson());
+    await pullFromCloud();
+    notifyListeners();
+    return null;
   }
 
   /// Keeps local data and the cloud copy identical after sign-in.
@@ -151,6 +179,15 @@ class AppState extends ChangeNotifier {
       return I18n.ar ? 'البريد أو كلمة المرور غير صحيحة' : 'Wrong email or password';
     }
     if (code.contains('WEAK_PASSWORD')) return I18n.t('validation_password');
+    if (code == 'EMAIL_NOT_CONFIRMED') {
+      return I18n.ar ? 'تم إنشاء الحساب، أكّد بريدك الإلكتروني ثم سجّل الدخول' : 'Account created. Confirm your email, then sign in';
+    }
+    if (code == 'RATE_LIMITED') {
+      return I18n.ar ? 'محاولات كثيرة، حاول بعد قليل' : 'Too many attempts. Try again shortly';
+    }
+    if (code == 'GOOGLE_TIMEOUT' || code == 'GOOGLE_FAILED' || code == 'GOOGLE_UNAVAILABLE') {
+      return I18n.ar ? 'تعذر تسجيل الدخول بـ Google' : 'Google sign-in failed';
+    }
     if (code.contains('INVALID_EMAIL')) return I18n.t('validation_email');
     return code;
   }

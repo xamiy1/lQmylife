@@ -1,47 +1,84 @@
 import 'package:flutter/material.dart';
 
 import '../core/app_state.dart';
+import '../core/fit_data.dart';
+import '../core/fitlife_week.dart';
 import '../core/i18n.dart';
 import '../core/util.dart';
 import 'common.dart';
 import 'health_page.dart' show tr;
 
-/// Day keys in the same order as the web app (sunday first).
-const List<String> fitDayKeys = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'];
-
-String fitDayName(String key) {
-  const en = {
-    'sunday': 'Sunday', 'monday': 'Monday', 'tuesday': 'Tuesday', 'wednesday': 'Wednesday',
-    'thursday': 'Thursday', 'friday': 'Friday', 'saturday': 'Saturday',
-  };
-  const ar = {
-    'sunday': 'الأحد', 'monday': 'الاثنين', 'tuesday': 'الثلاثاء', 'wednesday': 'الأربعاء',
-    'thursday': 'الخميس', 'friday': 'الجمعة', 'saturday': 'السبت',
-  };
-  return (I18n.ar ? ar : en)[key] ?? key;
-}
-
-/// Makes sure DB.fitlife has the web shape: {plans, todayDone, completedWeeks}.
-Map<String, dynamic> fitOf(Map<String, dynamic> db) {
-  if (db['fitlife'] is! Map) db['fitlife'] = <String, dynamic>{};
-  final f = db['fitlife'] as Map;
-  if (f['plans'] is! List) f['plans'] = <dynamic>[];
-  if (f['todayDone'] is! Map) f['todayDone'] = <String, dynamic>{};
-  if (f['completedWeeks'] is! Map) f['completedWeeks'] = <String, dynamic>{};
-  return f.cast<String, dynamic>();
-}
-
-/// FitLife (web routes['health-fitlife']). Ported: plans, activation, plan days, today's checklist, progress.
-/// Not ported yet: the 120 ready templates, the exercise library, and the weekly completion points.
+/// FitLife Pro (web routes['health-fitlife']): plans, today's checklist, progress.
+/// Opened from the Exercises page (web health-exercise), so it is not in the drawer.
 class FitLifePage extends StatefulWidget {
-  const FitLifePage({super.key, required this.app});
+  const FitLifePage({super.key, required this.app, this.initialTab = 'myPlans'});
   final AppState app;
+  // 'myPlans', 'today' or 'progress' (web fitlifeTab)
+  final String initialTab;
   @override
   State<FitLifePage> createState() => _FitLifePageState();
 }
 
 class _FitLifePageState extends State<FitLifePage> {
-  String _tab = 'myPlans';
+  late String _tab = widget.initialTab;
+
+  // Web checkPlanWeek(): after a tick, if the plan's week is complete, ask how to record it.
+  Future<void> _checkWeek(Map<String, dynamic> plan) async {
+    final wk = completedPlanWeek(widget.app.db, plan, DateTime.now());
+    if (wk == null || !mounted) return;
+    final achievement = await showDialog<bool>(
+      context: context,
+      builder: (ctx) {
+        var choice = true; // web: achievement selected by default
+        return StatefulBuilder(
+          builder: (ctx, setLocal) => AlertDialog(
+            title: Text(tr('اكتملت الخطة الأسبوعية', 'Weekly plan completed')),
+            content: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(plan['name'].toString(), style: const TextStyle(fontWeight: FontWeight.w800)),
+                Text(tr('أكملت جميع أيام التدريب المحددة.', 'You completed all scheduled training days.')),
+                RadioListTile<bool>(
+                  contentPadding: EdgeInsets.zero,
+                  value: true,
+                  groupValue: choice,
+                  title: Text(tr('إنجاز · 100 نقطة', 'Achievement · 100 points')),
+                  onChanged: (v) => setLocal(() => choice = v ?? true),
+                ),
+                RadioListTile<bool>(
+                  contentPadding: EdgeInsets.zero,
+                  value: false,
+                  groupValue: choice,
+                  title: Text(tr('عادي · 70 نقطة', 'Normal · 70 points')),
+                  onChanged: (v) => setLocal(() => choice = v ?? false),
+                ),
+              ],
+            ),
+            actions: [
+              TextButton(onPressed: () => Navigator.pop(ctx), child: Text(I18n.t('cancel'))),
+              FilledButton(onPressed: () => Navigator.pop(ctx, choice), child: Text(I18n.t('save'))),
+            ],
+          ),
+        );
+      },
+    );
+    if (achievement == null || !mounted) return;
+    await recordPlanWeek(widget.app, plan, wk, achievement, tr('أسبوع مكتمل', 'Week completed'));
+    if (!mounted) return;
+    setState(() {});
+    showToast(context, tr('تم تسجيل الأسبوع المكتمل', 'Completed week recorded'));
+  }
+
+  List<Map<String, dynamic>> get _plans {
+    final f = fitOf(widget.app.db);
+    return (f['plans'] as List).whereType<Map<String, dynamic>>().toList();
+  }
+
+  Future<void> _openEditor(Map<String, dynamic>? plan) async {
+    await Navigator.of(context).push(MaterialPageRoute(builder: (_) => PlanEditorPage(app: widget.app, initial: plan)));
+    if (mounted) setState(() {});
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -51,8 +88,9 @@ class _FitLifePageState extends State<FitLifePage> {
         Text('${tr('اللياقة', 'FitLife')} Pro', style: Theme.of(context).textTheme.headlineSmall),
         const SizedBox(height: 10),
         SegmentedButton<String>(
+          showSelectedIcon: false,
           segments: [
-            ButtonSegment(value: 'myPlans', label: Text(tr('الخطط', 'Plans'))),
+            ButtonSegment(value: 'myPlans', label: Text(tr('خطط', 'Plans'))),
             ButtonSegment(value: 'today', label: Text(tr('اليوم', 'Today'))),
             ButtonSegment(value: 'progress', label: Text(tr('التقدم', 'Progress'))),
           ],
@@ -67,81 +105,69 @@ class _FitLifePageState extends State<FitLifePage> {
     );
   }
 
-  List<Map<String, dynamic>> get _plans {
-    final f = fitOf(widget.app.db);
-    return (f['plans'] as List).whereType<Map<String, dynamic>>().toList();
-  }
-
   Widget _plansTab(BuildContext context) {
     final plans = _plans;
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      FilledButton.icon(
-        onPressed: _addPlan,
-        icon: const Icon(Icons.add),
-        label: Text(tr('خطة جديدة', 'New plan')),
-      ),
-      const SizedBox(height: 10),
-      if (plans.isEmpty) EmptyState(tr('لا توجد خطط بعد', 'No plans yet')),
-      for (final p in plans)
-        Card(
-          child: ListTile(
-            title: Text(p['name'].toString()),
-            subtitle: Text('${_exerciseCount(p)} ${tr('تمرين في الأسبوع', 'exercises per week')} · ${p['active'] == true ? tr('نشطة', 'Active') : tr('متوقفة', 'Paused')}'),
-            onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => PlanEditorPage(app: widget.app, planId: p['id'].toString()))).then((_) => setState(() {})),
-            trailing: Row(mainAxisSize: MainAxisSize.min, children: [
-              Switch(value: p['active'] == true, onChanged: (v) => _setActive(p, v)),
-              IconButton(icon: const Icon(Icons.delete_outline), onPressed: () => _delete(p)),
-            ]),
-          ),
+      Card(
+        child: Padding(
+          padding: const EdgeInsets.all(14),
+          child: Column(children: [
+            Text(tr('إجمالي خططك', 'Total plans'), style: Theme.of(context).textTheme.bodyMedium),
+            Text('${plans.length}', style: TextStyle(fontSize: 32, fontWeight: FontWeight.w800, color: Theme.of(context).colorScheme.primary)),
+          ]),
         ),
+      ),
+      const SizedBox(height: 12),
+      FilledButton(onPressed: () => _openEditor(null), child: Text(tr('➕ إنشاء خطة أسبوعية جديدة', '➕ Create new weekly plan'))),
+      const SizedBox(height: 12),
+      if (plans.isEmpty) EmptyState(tr('لا خطط بعد.', 'No plans yet.')),
+      for (final p in plans) _planCard(context, p),
     ]);
   }
 
-  int _exerciseCount(Map<String, dynamic> p) {
-    final days = p['days'] as Map?;
-    if (days == null) return 0;
-    return days.values.fold<int>(0, (a, v) => a + (v is List ? v.length : 0));
-  }
-
-  Future<void> _addPlan() async {
-    final ctrl = TextEditingController();
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(tr('خطة جديدة', 'New plan')),
-        content: TextField(controller: ctrl, decoration: InputDecoration(labelText: tr('اسم الخطة', 'Plan name'))),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(I18n.t('cancel'))),
-          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(I18n.t('save'))),
-        ],
+  Widget _planCard(BuildContext context, Map<String, dynamic> p) {
+    final active = p['active'] == true;
+    final startMs = ((p['startDate'] ?? p['created']) as num).toInt();
+    final start = fitShortDate(startMs);
+    final end = fitShortDate(p['endDate'] is num ? (p['endDate'] as num).toInt() : startMs + 7 * 24 * 3600 * 1000);
+    final days = fitDayKeys.where((d) => fitDayList(p, d).isNotEmpty).length;
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Row(children: [
+            Expanded(child: Text(p['name'].toString(), style: const TextStyle(fontWeight: FontWeight.w800))),
+            Text(active ? tr('نشطة', 'Active') : tr('متوقفة', 'Paused'),
+                style: TextStyle(color: active ? Colors.green : Colors.grey, fontWeight: FontWeight.w700)),
+          ]),
+          const SizedBox(height: 4),
+          Text('${fitExerciseTotal(p)} ${tr('تمارين', 'Exercises')} •  $days'),
+          Text('$start → $end'),
+          const SizedBox(height: 8),
+          Row(children: [
+            OutlinedButton(
+              onPressed: () => _setActive(p, !active),
+              child: Text(active ? tr('إيقاف', 'Stop') : tr('▶ تفعيل', '▶ Activate')),
+            ),
+            const SizedBox(width: 6),
+            OutlinedButton(onPressed: () => _openEditor(p), child: const Text('✏')),
+            const Spacer(),
+            IconButton(icon: const Icon(Icons.delete_outline), onPressed: () => _delete(p)),
+          ]),
+        ]),
       ),
     );
-    final name = ctrl.text.trim();
-    ctrl.dispose();
-    if (ok != true || !mounted) return;
-    if (name.isEmpty) return showToast(context, tr('اكتب اسم الخطة', 'Write a plan name'));
-    final f = fitOf(widget.app.db);
-    (f['plans'] as List).insert(0, {
-      'id': uid(),
-      'name': name,
-      'days': {for (final d in fitDayKeys) d: <dynamic>[]},
-      'active': false,
-      'startDate': DateTime.now().millisecondsSinceEpoch,
-      'created': DateTime.now().millisecondsSinceEpoch,
-    });
-    widget.app.save();
-    setState(() {});
   }
 
+  // Web toggle: flips `active` only; the plan's startDate is not changed.
   void _setActive(Map<String, dynamic> p, bool v) {
     p['active'] = v;
-    if (v) p['startDate'] = DateTime.now().millisecondsSinceEpoch;
     widget.app.save();
     setState(() {});
   }
 
   Future<void> _delete(Map<String, dynamic> p) async {
-    final ok = await confirmDialog(context, I18n.t('delete'), tr('هل تريد حذف هذه الخطة؟', 'Delete this plan?'));
+    final ok = await confirmDialog(context, tr('حذف', 'Delete'), '${tr('حذف', 'Delete')} "${p['name']}"?');
     if (!ok) return;
     (fitOf(widget.app.db)['plans'] as List).removeWhere((x) => x is Map && x['id'] == p['id']);
     widget.app.save();
@@ -155,167 +181,301 @@ class _FitLifePageState extends State<FitLifePage> {
     final done = f['todayDone'] as Map;
     final items = <Widget>[];
     for (final p in _plans.where((p) => p['active'] == true)) {
-      final list = (p['days'] as Map?)?[day] as List? ?? const [];
+      final list = fitDayList(p, day);
       for (var i = 0; i < list.length; i++) {
-        final ex = list[i] as Map;
+        final ex = list[i];
         final key = '${p['id']}_${date}_${day}_$i';
         final isDone = done[key] == true;
         items.add(Card(
           child: ListTile(
             leading: Icon(isDone ? Icons.check_circle : Icons.radio_button_unchecked),
             title: Text(ex['name'].toString(), style: TextStyle(decoration: isDone ? TextDecoration.lineThrough : null)),
-            subtitle: Text('${p['name']} · ${ex['sets'] ?? 3} ${tr('جولات', 'sets')} × ${ex['reps'] ?? 10}'),
+            subtitle: Text('${p['name']} · ${fitOr(ex['sets'], 3)} ${tr('جولات', 'sets')} × ${fitOr(ex['reps'], 10)}'),
             onTap: () {
               done[key] = !isDone;
               widget.app.save();
               setState(() {});
+              _checkWeek(p);
             },
           ),
         ));
       }
     }
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      Text(tr('تمارين اليوم', 'Today\'s exercises'), style: const TextStyle(fontWeight: FontWeight.w800)),
+      Text(tr('تمارين اليوم', 'Today’s exercises'), style: const TextStyle(fontWeight: FontWeight.w800)),
+      const SizedBox(height: 4),
+      Text(
+        tr(
+          'يمكن تسجيل التمرين في يومه فقط؛ لا يمكن تحديد أيام مستقبلية كمكتملة.',
+          'Exercises can only be marked on their scheduled date. Future days cannot be completed in advance.',
+        ),
+        style: Theme.of(context).textTheme.bodySmall,
+      ),
       const SizedBox(height: 8),
       if (items.isEmpty) EmptyState(tr('لا توجد تمارين مجدولة اليوم', 'No exercises scheduled today')),
       ...items,
+      const SizedBox(height: 8),
+      OutlinedButton(onPressed: () => setState(() => _tab = 'myPlans'), child: Text(tr('الخطط', 'Plans'))),
     ]);
   }
 
+  // Web: Math.min(100, Math.round(done/total*100)), 0 when total is 0.
+  int _percent(int done, int total) {
+    if (total <= 0) return 0;
+    final v = (done / total * 100).round();
+    return v > 100 ? 100 : v;
+  }
+
+  // Web renderProgress: overall percent, then each plan's done/total over all recorded checks.
   Widget _progress(BuildContext context) {
     final f = fitOf(widget.app.db);
-    final done = (f['todayDone'] as Map).values.where((v) => v == true).length;
-    final active = _plans.where((p) => p['active'] == true).length;
-    final weeks = (f['completedWeeks'] as Map).length;
+    final todayDone = f['todayDone'] as Map;
+    final plans = _plans;
+    final stats = <({Map<String, dynamic> plan, int total, int done, int pct})>[];
+    for (final p in plans) {
+      final total = fitExerciseTotal(p);
+      var done = 0;
+      for (final e in todayDone.entries) {
+        if (e.key.toString().startsWith('${p['id']}_') && e.value == true) done++;
+      }
+      final pct = _percent(done, total);
+      stats.add((plan: p, total: total, done: done, pct: pct));
+    }
+    final grandTotal = stats.fold<int>(0, (s, x) => s + x.total);
+    final grandDone = stats.fold<int>(0, (s, x) => s + x.done);
+    final grandPct = _percent(grandDone, grandTotal);
+    final theme = Theme.of(context);
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      _metric(context, tr('الخطط النشطة', 'Active plans'), '$active'),
-      const SizedBox(height: 10),
-      _metric(context, tr('التمارين المنجزة', 'Exercises completed'), '$done'),
-      const SizedBox(height: 10),
-      _metric(context, tr('الأسابيع المكتملة', 'Completed weeks'), '$weeks'),
-      const SizedBox(height: 10),
-      Text(tr('حساب مكافآت الأسابيع المكتملة غير منقول بعد.', 'Weekly completion rewards are not ported yet.'),
-          style: Theme.of(context).textTheme.bodySmall),
-    ]);
-  }
-
-  Widget _metric(BuildContext context, String label, String value) {
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(14),
-        child: Column(children: [
-          Text(value, style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w900)),
-          Text(label, style: Theme.of(context).textTheme.bodySmall),
-        ]),
+      Card(
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Column(children: [
+            Text(tr('التقدم الإجمالي', 'Overall progress'), style: theme.textTheme.bodyMedium),
+            Text('$grandPct%', style: TextStyle(fontSize: 48, fontWeight: FontWeight.w900, color: theme.colorScheme.primary)),
+            Text('$grandDone ${tr('من', 'of')} $grandTotal', style: theme.textTheme.bodySmall),
+          ]),
+        ),
       ),
-    );
+      if (stats.isEmpty) Card(child: Padding(padding: const EdgeInsets.all(30), child: Center(child: Text(tr('لا خطط بعد.', 'No plans yet.'))))),
+      for (final s in stats)
+        Card(
+          child: Padding(
+            padding: const EdgeInsets.all(14),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              Row(children: [
+                Expanded(child: Text(s.plan['name'].toString(), style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15))),
+                Text('${s.pct}%', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: theme.colorScheme.primary)),
+              ]),
+              const SizedBox(height: 8),
+              LinearProgressIndicator(value: s.pct / 100),
+            ]),
+          ),
+        ),
+    ]);
   }
 }
 
-/// Edits the exercises of one plan, day by day.
+/// Plan editor (web openPlanEditor). Edits a draft: Cancel discards it, Save stores it.
+/// [initial] is an existing plan, a template copy, or null for a new plan.
 class PlanEditorPage extends StatefulWidget {
-  const PlanEditorPage({super.key, required this.app, required this.planId});
+  const PlanEditorPage({super.key, required this.app, this.initial});
   final AppState app;
-  final String planId;
+  final Map<String, dynamic>? initial;
   @override
   State<PlanEditorPage> createState() => _PlanEditorPageState();
 }
 
+// Web DAYS_ICONS: saturday moon, sunday sun, other days calendar.
+IconData _dayIcon(String d) => d == 'saturday' ? Icons.nightlight_round : (d == 'sunday' ? Icons.wb_sunny : Icons.calendar_today);
+
 class _PlanEditorPageState extends State<PlanEditorPage> {
-  Map<String, dynamic>? get _plan {
-    final list = (fitOf(widget.app.db)['plans'] as List).whereType<Map<String, dynamic>>();
-    for (final p in list) {
-      if (p['id'] == widget.planId) return p;
+  late final Map<String, dynamic> _draft;
+  final TextEditingController _name = TextEditingController();
+  final TextEditingController _sets = TextEditingController();
+  final TextEditingController _reps = TextEditingController();
+  final TextEditingController _rest = TextEditingController();
+  String _day = 'saturday'; // web: fitlifeSelectedDay
+  String _cat = 'chest'; // web: planEditorCat
+  String? _exercise;
+
+  @override
+  void initState() {
+    super.initState();
+    final now = DateTime.now().millisecondsSinceEpoch;
+    if (widget.initial != null) {
+      _draft = fitCopy(widget.initial!);
+    } else {
+      _draft = {
+        'id': uid(),
+        'name': '',
+        'active': true,
+        'days': {for (final d in fitDayKeys) d: <dynamic>[]},
+        'startDate': now,
+        'created': now,
+      };
     }
-    return null;
+    final days = _draft['days'] is Map ? _draft['days'] as Map : <dynamic, dynamic>{};
+    for (final d in fitDayKeys) {
+      if (days[d] is! List) days[d] = <dynamic>[];
+    }
+    _draft['days'] = days;
+    _name.text = _draft['name']?.toString() ?? '';
   }
 
-  Future<void> _addExercise(String day) async {
-    final name = TextEditingController();
-    final sets = TextEditingController(text: '3');
-    final reps = TextEditingController(text: '10');
-    final rest = TextEditingController(text: '60');
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(tr('إضافة تمرين', 'Add exercise')),
-        content: SingleChildScrollView(
-          child: Column(mainAxisSize: MainAxisSize.min, children: [
-            TextField(controller: name, decoration: InputDecoration(labelText: tr('اسم التمرين', 'Exercise name'))),
-            TextField(controller: sets, keyboardType: TextInputType.number, decoration: InputDecoration(labelText: tr('الجولات', 'Sets'))),
-            TextField(controller: reps, keyboardType: TextInputType.number, decoration: InputDecoration(labelText: tr('التكرار', 'Reps'))),
-            TextField(controller: rest, keyboardType: TextInputType.number, decoration: InputDecoration(labelText: tr('الراحة (ثانية)', 'Rest (seconds)'))),
-          ]),
-        ),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(I18n.t('cancel'))),
-          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(I18n.t('save'))),
-        ],
-      ),
-    );
-    final n = name.text.trim();
-    final s = sets.text.trim(), r = reps.text.trim(), re = rest.text.trim();
-    name.dispose();
-    sets.dispose();
-    reps.dispose();
-    rest.dispose();
-    if (ok != true || !mounted) return;
-    if (n.isEmpty) return showToast(context, tr('اكتب اسم التمرين', 'Write the exercise name'));
-    final plan = _plan;
-    if (plan == null) return;
-    final days = plan['days'] as Map;
-    days[day] ??= <dynamic>[];
-    (days[day] as List).add({
-      'name': n,
-      'sets': int.tryParse(s) ?? 3,
-      'reps': int.tryParse(r) ?? 10,
-      'rest': int.tryParse(re) ?? 60,
-      'done': false,
+  @override
+  void dispose() {
+    _name.dispose();
+    _sets.dispose();
+    _reps.dispose();
+    _rest.dispose();
+    super.dispose();
+  }
+
+  List _dayList(String day) => (_draft['days'] as Map)[day] as List;
+
+  void _addExercise() {
+    final names = exercisesByCat(_cat).map((e) => e.name).toList();
+    final name = _exercise ?? (names.isEmpty ? null : names.first);
+    if (name == null) return;
+    setState(() {
+      _dayList(_day).add({
+        'name': name,
+        'sets': _sets.text.trim(),
+        'reps': _reps.text.trim(),
+        'rest': _rest.text.trim(),
+        'done': false,
+      });
+      _sets.clear();
+      _reps.clear();
+      _rest.clear();
+      _exercise = null;
     });
-    widget.app.save();
-    setState(() {});
+    showToast(context, tr('تمت الإضافة', 'Added'));
   }
 
-  void _removeExercise(String day, int index) {
-    final plan = _plan;
-    if (plan == null) return;
-    ((plan['days'] as Map)[day] as List).removeAt(index);
+  void _save() {
+    final name = _name.text.trim();
+    if (name.isEmpty) {
+      showToast(context, tr('اكتب اسم الخطة', 'Enter plan name'));
+      return;
+    }
+    _draft['name'] = name;
+    var total = 0;
+    for (final d in fitDayKeys) {
+      total += _dayList(d).length;
+    }
+    if (total == 0) {
+      showToast(context, tr('أضف تمريناً على الأقل', 'Add at least one exercise'));
+      return;
+    }
+    // Web: endDate = start + 7 days (same time of day).
+    final startMs = (_draft['startDate'] is num) ? (_draft['startDate'] as num).toInt() : DateTime.now().millisecondsSinceEpoch;
+    final s = DateTime.fromMillisecondsSinceEpoch(startMs);
+    final end = DateTime(s.year, s.month, s.day + 7, s.hour, s.minute, s.second, s.millisecond);
+    _draft['endDate'] = end.millisecondsSinceEpoch;
+    _draft['updated'] = DateTime.now().millisecondsSinceEpoch;
+
+    final plans = fitOf(widget.app.db)['plans'] as List;
+    final idx = plans.indexWhere((p) => p is Map && p['id'] == _draft['id']);
+    if (idx >= 0) {
+      plans[idx] = _draft;
+    } else {
+      plans.insert(0, _draft);
+    }
     widget.app.save();
-    setState(() {});
+    showToast(context, tr('تم حفظ الخطة', 'Plan saved'));
+    Navigator.of(context).pop(true);
   }
 
   @override
   Widget build(BuildContext context) {
-    final plan = _plan;
+    final editing = widget.initial != null;
+    final theme = Theme.of(context);
+    final names = exercisesByCat(_cat).map((e) => e.name).toList();
+    final selectedName = (_exercise != null && names.contains(_exercise)) ? _exercise : (names.isEmpty ? null : names.first);
+    final list = _dayList(_day);
     return Scaffold(
-      appBar: AppBar(title: Text(plan?['name']?.toString() ?? tr('الخطة', 'Plan'))),
-      body: plan == null
-          ? EmptyState(tr('الخطة غير موجودة', 'Plan not found'))
-          : ListView(
-              padding: const EdgeInsets.all(16),
-              children: [
-                for (final day in fitDayKeys)
-                  Card(
-                    child: Padding(
-                      padding: const EdgeInsets.all(10),
-                      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                        Row(children: [
-                          Expanded(child: Text(fitDayName(day), style: const TextStyle(fontWeight: FontWeight.w800))),
-                          IconButton(icon: const Icon(Icons.add), onPressed: () => _addExercise(day)),
-                        ]),
-                        for (var i = 0; i < (((plan['days'] as Map)[day] as List?)?.length ?? 0); i++)
-                          ListTile(
-                            dense: true,
-                            title: Text(((plan['days'] as Map)[day] as List)[i]['name'].toString()),
-                            subtitle: Text(
-                                '${((plan['days'] as Map)[day] as List)[i]['sets']} × ${((plan['days'] as Map)[day] as List)[i]['reps']} · ${((plan['days'] as Map)[day] as List)[i]['rest']}s'),
-                            trailing: IconButton(icon: const Icon(Icons.close), onPressed: () => _removeExercise(day, i)),
-                          ),
-                      ]),
-                    ),
-                  ),
-              ],
+      appBar: AppBar(
+        title: Text(editing ? tr('✏ تعديل الخطة', '✏ Edit plan') : tr('➕ خطة أسبوعية جديدة', '➕ New weekly plan')),
+      ),
+      body: ListView(
+        padding: const EdgeInsets.all(16),
+        children: [
+          TextField(
+            controller: _name,
+            decoration: InputDecoration(labelText: tr('اسم الخطة', 'Plan name'), hintText: '...'),
+          ),
+          const SizedBox(height: 14),
+          Wrap(spacing: 6, runSpacing: 6, children: [
+            for (final d in fitDayGridKeys)
+              ChoiceChip(
+                avatar: Icon(_dayIcon(d), size: 16),
+                label: Text('${fitDayName(d)} · ${_dayList(d).length}'),
+                selected: _day == d,
+                onSelected: (_) => setState(() {
+                  _day = d;
+                  _exercise = null;
+                }),
+              ),
+          ]),
+          const SizedBox(height: 14),
+          Row(children: [
+            Icon(_dayIcon(_day), size: 18),
+            const SizedBox(width: 6),
+            Text(fitDayName(_day), style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800)),
+          ]),
+          const SizedBox(height: 8),
+          Wrap(spacing: 6, runSpacing: 6, children: [
+            for (final c in fitCategories())
+              ChoiceChip(
+                label: Text(c.label),
+                selected: _cat == c.id,
+                onSelected: (_) => setState(() {
+                  _cat = c.id;
+                  _exercise = null;
+                }),
+              ),
+          ]),
+          const SizedBox(height: 10),
+          if (selectedName != null)
+            DropdownButtonFormField<String>(
+              value: selectedName,
+              isExpanded: true,
+              items: [for (final n in names) DropdownMenuItem(value: n, child: Text(n))],
+              onChanged: (v) => setState(() => _exercise = v),
             ),
+          const SizedBox(height: 8),
+          Row(children: [
+            Expanded(child: TextField(controller: _sets, keyboardType: TextInputType.number, decoration: InputDecoration(labelText: tr('مجموعات', 'Sets')))),
+            const SizedBox(width: 8),
+            Expanded(child: TextField(controller: _reps, keyboardType: TextInputType.number, decoration: InputDecoration(labelText: tr('تكرار', 'Reps')))),
+            const SizedBox(width: 8),
+            Expanded(child: TextField(controller: _rest, keyboardType: TextInputType.number, decoration: InputDecoration(labelText: tr('راحة', 'Rest')))),
+          ]),
+          const SizedBox(height: 8),
+          FilledButton(onPressed: selectedName == null ? null : _addExercise, child: Text(tr('إضافة', 'Add'))),
+          const SizedBox(height: 8),
+          for (var i = 0; i < list.length; i++)
+            ListTile(
+              dense: true,
+              title: Text(list[i]['name'].toString()),
+              subtitle: Text([
+                if (list[i]['sets'].toString().isNotEmpty) '${list[i]['sets']} ${tr('مجموعات', 'Sets')}',
+                if (list[i]['reps'].toString().isNotEmpty) '${list[i]['reps']} ${tr('تكرار', 'Reps')}',
+              ].join(' • ')),
+              trailing: IconButton(
+                icon: const Icon(Icons.close),
+                onPressed: () => setState(() => list.removeAt(i)),
+              ),
+            ),
+          const SizedBox(height: 16),
+          Row(children: [
+            Expanded(child: OutlinedButton(onPressed: () => Navigator.of(context).pop(), child: Text(I18n.t('cancel')))),
+            const SizedBox(width: 8),
+            Expanded(child: FilledButton(onPressed: _save, child: Text(I18n.t('save')))),
+          ]),
+        ],
+      ),
     );
   }
 }
