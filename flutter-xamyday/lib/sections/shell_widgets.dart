@@ -176,7 +176,7 @@ Future<void> showGlassMenu(BuildContext context, List<GlassMenuItem> items) {
             .animate(CurvedAnimation(parent: anim, curve: Curves.easeOutCubic)),
         child: ScaleTransition(
           scale: Tween<double>(begin: 0.94, end: 1).animate(CurvedAnimation(parent: anim, curve: Curves.easeOutBack)),
-          alignment: AlignmentDirectional.topStart,
+          alignment: Directionality.of(ctx) == TextDirection.rtl ? Alignment.topRight : Alignment.topLeft,
           child: child,
         ),
       ),
