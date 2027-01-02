@@ -59,8 +59,12 @@ void main() {
     _expectRendered(tester);
   });
 
-  testWidgets('tasks list renders with an empty list', (tester) async {
+  testWidgets('tasks list renders its items', (tester) async {
     final app = AppState();
+    app.db['tasks'] = [
+      {'id': 't1', 'title': 'Test task', 'done': false, 'createdAt': DateTime.now().millisecondsSinceEpoch},
+      {'id': 't2', 'title': 'Second task', 'done': true, 'createdAt': DateTime.now().millisecondsSinceEpoch},
+    ];
     await tester.pumpWidget(_host(app, LifeListPage(app: app, type: 'tasks')));
     await tester.pump(const Duration(seconds: 3));
     await tester.pump(const Duration(seconds: 1));
