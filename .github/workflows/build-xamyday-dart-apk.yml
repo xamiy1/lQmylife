@@ -78,16 +78,16 @@ jobs:
           open(path, 'w', encoding='utf-8').write(s)
           PY
 
-      - name: Pin minimum Android version to 6.0 (API 23)
+      - name: Pin minimum Android version to 7.0 (API 24)
         run: |
-          # Flutter's default minSdk (24) excludes phones below Android 7. Flutter's own minimum is
-          # 23 (Android 6.0), so Android 5 cannot be targeted. A block appended at the end of the
-          # Gradle file runs after the generated android block, so its minSdk wins.
+          # The app needs minSdk 24 (Android 7.0): the file_selector_android plugin requires it, and
+          # the manifest merger fails below that. A block appended at the end of the Gradle file
+          # runs after the generated android block, so this minSdk wins.
           if [ -f flutter_build/android/app/build.gradle.kts ]; then
-            printf '\nandroid { defaultConfig { minSdk = 23 } }\n' >> flutter_build/android/app/build.gradle.kts
+            printf '\nandroid { defaultConfig { minSdk = 24 } }\n' >> flutter_build/android/app/build.gradle.kts
             tail -n 3 flutter_build/android/app/build.gradle.kts
           else
-            printf '\nandroid { defaultConfig { minSdk 23 } }\n' >> flutter_build/android/app/build.gradle
+            printf '\nandroid { defaultConfig { minSdk 24 } }\n' >> flutter_build/android/app/build.gradle
             tail -n 3 flutter_build/android/app/build.gradle
           fi
 
@@ -140,12 +140,12 @@ jobs:
           ls -lh build/app/outputs/flutter-apk/ 2>/dev/null
           exit $code
 
-      - name: Check the APK minSdk is 23 (Android 6.0)
+      - name: Check the APK minSdk is 24 (Android 7.0)
         run: |
           BT=$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 | sort | tail -n 1)
           APK=flutter_build/build/app/outputs/flutter-apk/app-release.apk
           "$BT/aapt2" dump xmltree --file AndroidManifest.xml "$APK" | tee /tmp/manifest.txt | grep -A3 "uses-sdk"
-          grep -q "minSdkVersion(0x0101020c)=23" /tmp/manifest.txt
+          grep -q "minSdkVersion(0x0101020c)=24" /tmp/manifest.txt
 
       - name: Publish build output when the APK build fails
         if: failure() && steps.build.outputs.code != '0'
@@ -155,7 +155,7 @@ jobs:
           tail -c 60000 /tmp/build.txt > /tmp/build-tail.txt
           gh issue create --repo "${{ github.repository }}" --title "xamyday Dart APK build output (${GITHUB_SHA:0:7})" --body-file /tmp/build-tail.txt || true
 
-      - name: Sign the APK with v1 and v2 schemes (Android 6 and below need v1)
+      - name: Sign the APK with v1 and v2 schemes
         working-directory: flutter_build
         run: |
           APK=build/app/outputs/flutter-apk/app-release.apk
@@ -165,7 +165,7 @@ jobs:
           test -n "$ALIAS"
           BT=$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 | sort | tail -n 1)
           "$BT/apksigner" sign --ks "$KS" --ks-pass pass:android --ks-key-alias "$ALIAS" --key-pass pass:android \
-            --min-sdk-version 23 --v1-signing-enabled true --v2-signing-enabled true "$APK"
+            --min-sdk-version 24 --v1-signing-enabled true --v2-signing-enabled true "$APK"
           unzip -l "$APK" | grep META-INF || echo "no META-INF entries (no v1 signature)"
 
       - name: Verify the APK is a valid signed package
@@ -175,7 +175,7 @@ jobs:
           unzip -tq "$APK"
           APKSIGNER=$(find "$ANDROID_HOME/build-tools" -name apksigner | sort | tail -n 1)
           echo "apksigner: $APKSIGNER"
-          "$APKSIGNER" verify --verbose --print-certs --min-sdk-version 23 "$APK" | tee /tmp/verify.txt
+          "$APKSIGNER" verify --verbose --print-certs --min-sdk-version 24 "$APK" | tee /tmp/verify.txt
           grep -q "v1 scheme (JAR signing): true" /tmp/verify.txt
           grep -q "v2 scheme (APK Signature Scheme v2): true" /tmp/verify.txt
           ls -l "$APK"
