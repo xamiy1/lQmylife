@@ -60,6 +60,7 @@ Future<bool?> _askChoice(BuildContext context, AppState app, String type, Map<St
       var choice = true; // web: achievement is selected by default
       return StatefulBuilder(
         builder: (ctx, setLocal) => AlertDialog(
+          icon: Icon(Icons.emoji_events_rounded, color: Theme.of(ctx).colorScheme.primary, size: 30),
           title: Text(I18n.t('life_confirm_title')),
           content: Column(
             mainAxisSize: MainAxisSize.min,

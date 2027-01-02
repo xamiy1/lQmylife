@@ -638,6 +638,20 @@ class _LifeItemDialog extends StatefulWidget {
   State<_LifeItemDialog> createState() => _LifeItemDialogState();
 }
 
+/// Icon for each list type (used in the add/edit dialog header).
+IconData _typeIcon(String type) {
+  switch (type) {
+    case 'habits':
+      return Icons.repeat_rounded;
+    case 'notes':
+      return Icons.sticky_note_2_outlined;
+    case 'goals':
+      return Icons.flag_rounded;
+    default:
+      return Icons.check_circle_outline_rounded;
+  }
+}
+
 class _LifeItemDialogState extends State<_LifeItemDialog> {
   late final TextEditingController _text;
   String? _priority;
@@ -846,7 +860,16 @@ class _LifeItemDialogState extends State<_LifeItemDialog> {
     final isEdit = widget.existing != null;
     final ar = I18n.ar;
     return AlertDialog(
-      title: Text(isEdit ? I18n.t('life_edit_title') : I18n.t('life_add_title')),
+      icon: Container(
+        width: 52,
+        height: 52,
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(18),
+          gradient: LinearGradient(colors: [Theme.of(context).colorScheme.primary, Theme.of(context).colorScheme.secondary]),
+        ),
+        child: Icon(_typeIcon(type), color: Colors.white),
+      ),
+      title: Text(isEdit ? I18n.t('life_edit_title') : I18n.t('life_add_title'), textAlign: TextAlign.center),
       content: SingleChildScrollView(
         child: Column(
           mainAxisSize: MainAxisSize.min,

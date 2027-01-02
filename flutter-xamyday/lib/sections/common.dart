@@ -26,8 +26,10 @@ Future<bool> confirmDialog(BuildContext context, String title, String message) a
   final result = await showDialog<bool>(
     context: context,
     builder: (ctx) => AlertDialog(
-      title: Text(title),
-      content: Text(message),
+      icon: Icon(Icons.help_outline_rounded, color: Theme.of(ctx).colorScheme.primary, size: 30),
+      title: Text(title, textAlign: TextAlign.center),
+      content: Text(message, textAlign: TextAlign.center),
+      actionsAlignment: MainAxisAlignment.center,
       actions: [
         TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(I18n.t('cancel'))),
         FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(I18n.t('confirm'))),

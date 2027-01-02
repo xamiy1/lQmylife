@@ -41,8 +41,8 @@ Future<void> showNoticesDialog(BuildContext context, AppState app) {
   return showDialog<void>(
     context: context,
     builder: (ctx) => AlertDialog(
-      icon: const Icon(Icons.notifications_active_outlined),
-      title: Text(I18n.t('notifications')),
+      icon: const Icon(Icons.notifications_active_outlined, size: 30),
+      title: Text(I18n.t('notifications'), textAlign: TextAlign.center),
       content: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 360, maxHeight: 420),
         child: items.isEmpty
@@ -73,9 +73,10 @@ Future<void> showSubscriptionDialog(BuildContext context) {
   return showDialog<void>(
     context: context,
     builder: (ctx) => AlertDialog(
-      icon: const Icon(Icons.workspace_premium_outlined),
-      title: Text(I18n.t('subscription')),
-      content: Text(I18n.t('subscription_soon')),
+      icon: const Icon(Icons.workspace_premium_outlined, size: 30),
+      title: Text(I18n.t('subscription'), textAlign: TextAlign.center),
+      content: Text(I18n.t('subscription_soon'), textAlign: TextAlign.center),
+      actionsAlignment: MainAxisAlignment.center,
       actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: Text(I18n.t('close')))],
     ),
   );
