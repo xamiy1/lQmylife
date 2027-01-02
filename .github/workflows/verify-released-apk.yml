@@ -32,6 +32,11 @@ jobs:
             "$BT/aapt2" dump badging "$APK" | grep -E "^package|sdkVersion|targetSdk|native-code|uses-permission|launchable|application-label:" || true
             echo "## Signature (apksigner)"
             "$APKSIGNER" verify --verbose --print-certs "$APK" || echo "APKSIGNER_VERIFY_FAILED"
+            echo "## SHA-256 of downloaded asset"
+            sha256sum "$APK"
+            echo "## minSdkVersion in AndroidManifest.xml"
+            unzip -p "$APK" AndroidManifest.xml > /tmp/AndroidManifest.bin
+            "$BT/aapt2" dump xmltree --file AndroidManifest.xml "$APK" 2>/dev/null | grep -iE "minSdk|targetSdk|uses-sdk" || echo "no uses-sdk element found"
             echo "## Zip integrity"
             unzip -tq "$APK" || echo "ZIP_FAILED"
             echo "## META-INF entries"
