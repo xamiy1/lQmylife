@@ -31,12 +31,12 @@ void _expectRendered(WidgetTester tester) {
   expect(tester.takeException(), isNull);
   final list = find.byType(ListView).first;
   expect(tester.getSize(list).height, greaterThan(200), reason: 'page body has no height');
-  final fades = find.byType(FadeTransition);
-  expect(fades, findsWidgets);
-  // Every entrance animation must reach full opacity (a stuck 0 would leave the page blank).
-  for (final element in fades.evaluate()) {
-    final w = element.widget as FadeTransition;
-    expect(w.opacity.value, closeTo(1.0, 0.001), reason: 'entrance animation did not finish');
+  final entrances = find.byType(SlideFadeIn);
+  expect(entrances, findsWidgets);
+  // Every entrance must end fully visible (a stuck 0 would leave the page blank).
+  for (final element in find.descendant(of: entrances, matching: find.byType(Opacity)).evaluate()) {
+    final w = element.widget as Opacity;
+    expect(w.opacity, closeTo(1.0, 0.001), reason: 'entrance animation did not finish');
   }
 }
 
@@ -45,7 +45,8 @@ void main() {
     final app = AppState();
     await tester.pumpWidget(_host(app, HomePage(app: app, onOpen: (_) {})));
     await tester.pump(const Duration(seconds: 3));
-    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pumpAndSettle();
     _expectRendered(tester);
   });
 
@@ -53,7 +54,8 @@ void main() {
     final app = AppState();
     await tester.pumpWidget(_host(app, LifeOrganizingPage(app: app, onOpen: (_) {})));
     await tester.pump(const Duration(seconds: 3));
-    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pumpAndSettle();
     _expectRendered(tester);
   });
 
@@ -61,7 +63,8 @@ void main() {
     final app = AppState();
     await tester.pumpWidget(_host(app, LifeListPage(app: app, type: 'tasks')));
     await tester.pump(const Duration(seconds: 3));
-    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pumpAndSettle();
     _expectRendered(tester);
   });
 }

@@ -43,6 +43,8 @@ int gridColumnsFor(double width, {int min = 2}) {
 }
 
 /// Slides up and fades in once, with a short stagger by [index] (capped so long lists stay snappy).
+/// Uses an implicit TweenAnimationBuilder: it runs from 0 to 1 when [_go] turns true, and never stays hidden
+/// (the final value is always 1, so content can never be left transparent).
 class SlideFadeIn extends StatefulWidget {
   const SlideFadeIn({super.key, required this.child, this.index = 0});
   final Widget child;
@@ -52,34 +54,39 @@ class SlideFadeIn extends StatefulWidget {
   State<SlideFadeIn> createState() => _SlideFadeInState();
 }
 
-class _SlideFadeInState extends State<SlideFadeIn> with SingleTickerProviderStateMixin {
-  late final AnimationController _c = AnimationController(vsync: this, duration: Motion.slow);
+class _SlideFadeInState extends State<SlideFadeIn> {
+  bool _go = false;
   Timer? _delay;
 
   @override
   void initState() {
     super.initState();
     final ms = math.min(widget.index, 8) * Motion.stagger.inMilliseconds;
-    _delay = Timer(Duration(milliseconds: ms), () {
-      if (mounted) _c.forward();
-    });
+    if (ms == 0) {
+      _go = true;
+    } else {
+      _delay = Timer(Duration(milliseconds: ms), () {
+        if (mounted) setState(() => _go = true);
+      });
+    }
   }
 
   @override
   void dispose() {
     _delay?.cancel();
-    _c.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    final t = CurvedAnimation(parent: _c, curve: Motion.curve);
-    return FadeTransition(
-      opacity: t,
-      child: SlideTransition(
-        position: Tween<Offset>(begin: const Offset(0, 0.06), end: Offset.zero).animate(t),
-        child: widget.child,
+    return TweenAnimationBuilder<double>(
+      tween: Tween<double>(begin: 0, end: _go ? 1 : 0),
+      duration: Motion.slow,
+      curve: Motion.curve,
+      child: widget.child,
+      builder: (context, t, child) => Opacity(
+        opacity: t.clamp(0.0, 1.0),
+        child: Transform.translate(offset: Offset(0, (1 - t) * 24), child: child),
       ),
     );
   }
