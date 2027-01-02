@@ -4,10 +4,12 @@ import '../core/clock.dart';
 import '../core/app_state.dart';
 import '../core/i18n.dart';
 import '../core/util.dart';
-import 'health_page.dart' show tr, healthDayKey, waterUnitText;
 
-/// Home dashboard, ported from the web's routes.home: hero with task ring and totals, seven control-panel
-/// cards, a progress-levels panel with an insight line, and the footer.
+/// Bilingual label: Arabic or English depending on the app language.
+String tr(String ar, String en) => I18n.ar ? ar : en;
+
+/// Home dashboard (Life organizing only): hero with task ring and totals, life control-panel cards,
+/// a progress-levels panel with an insight line, and the footer.
 class HomePage extends StatelessWidget {
   const HomePage({super.key, required this.app, required this.onOpen});
   final AppState app;
@@ -28,7 +30,6 @@ class HomePage extends StatelessWidget {
   static const _blue = Color(0xFF5C9CFF);
   static const _cyan = Color(0xFF28C9D9);
   static const _green = Color(0xFF32C99A);
-  static const _violet = Color(0xFFA28AFF);
   static const _amber = Color(0xFFF3B65F);
   static const _pink = Color(0xFFF18CB7);
 
@@ -62,28 +63,13 @@ class HomePage extends StatelessWidget {
     final habits = _list(db, 'habits');
     final notes = _list(db, 'notes');
     final goals = _list(db, 'goals');
-    final pdfs = _list(db, 'pdfs');
-    final html = db['html'] is Map ? db['html'] as Map : const <dynamic, dynamic>{};
-    final projects = ((html['projects'] as List?) ?? const []).whereType<Map>().toList();
-    final study = (db['study'] is Map ? (db['study'] as Map)['tasks'] as List? : null) ?? const [];
-    final studyTasks = study.whereType<Map>().toList();
-
     final done = tasks.where((t) => t['done'] == true).length;
     final open = (tasks.length - done).clamp(0, tasks.length).toInt();
     final habitDone = habits.where((h) => h['done'] == true).length;
     final goalDone = goals.where((g) => g['done'] == true).length;
-    final studyDone = studyTasks.where((t) => t['done'] == true).length;
     final taskPct = _pct(done, tasks.length);
     final habitPct = _pct(habitDone, habits.length);
-    final studyPct = _pct(studyDone, studyTasks.length);
     final goalPct = _pct(goalDone, goals.length);
-
-    // Water: the active water page stores ml per health day (waterDaily); the card shows that value.
-    final waterDaily = db['waterDaily'] is Map ? db['waterDaily'] as Map : const <dynamic, dynamic>{};
-    final rec = waterDaily[healthDayKey(db)];
-    final intake = (rec is Map && rec['intakeMl'] is num) ? (rec['intakeMl'] as num).toDouble() : 0.0;
-    final goalMl = db['waterGoalMl'] is num ? (db['waterGoalMl'] as num).toDouble() : 2000.0;
-    final unit = ((db['preferences'] is Map ? (db['preferences'] as Map)['healthWaterUnit'] : null) ?? 'ml').toString();
 
     final cards = <_HomeCard>[
       _HomeCard(
@@ -95,25 +81,6 @@ class HomePage extends StatelessWidget {
         detail: tr('مهام منجزة', 'tasks completed'),
         pct: taskPct,
         route: 'life_organizing',
-      ),
-      _HomeCard(
-        icon: '✧',
-        tone: _cyan,
-        label: tr('الصحة والعافية', 'Health & wellness'),
-        value: waterUnitText(intake, unit),
-        detail: tr('ماء اليوم من ${waterUnitText(goalMl, unit)}', 'water today of ${waterUnitText(goalMl, unit)}'),
-        pct: goalMl <= 0 ? 0 : (intake / goalMl * 100).clamp(0, 100).round(),
-        route: 'health_dashboard',
-      ),
-      _HomeCard(
-        icon: '⌘',
-        tone: _violet,
-        label: tr('الدراسة والتعلّم', 'Study & learning'),
-        value: '$studyDone',
-        suffix: '/${studyTasks.length}',
-        detail: tr('مهام دراسية مكتملة', 'study tasks completed'),
-        pct: studyPct,
-        route: 'study_dashboard',
       ),
       _HomeCard(
         icon: '▤',
@@ -133,30 +100,11 @@ class HomePage extends StatelessWidget {
         pct: goalPct,
         route: 'goals',
       ),
-      _HomeCard(
-        icon: '▧',
-        tone: _blue,
-        label: tr('التقارير والملفات', 'Reports & files'),
-        value: '${pdfs.length}',
-        detail: tr('ملفات PDF', 'PDF files'),
-        pct: (pdfs.length * 10).clamp(0, 100).toInt(),
-        route: 'reports',
-      ),
-      _HomeCard(
-        icon: '⌘',
-        tone: _cyan,
-        label: tr('مختبر المشاريع', 'Project lab'),
-        value: '${projects.length}',
-        detail: tr('مشروع محفوظ', 'saved projects'),
-        pct: (projects.length * 10).clamp(0, 100).toInt(),
-        route: 'html_projects',
-      ),
     ];
 
     final progress = [
       (tr('إنجاز المهام', 'Task completion'), taskPct, _blue),
       (tr('الالتزام بالعادات', 'Habit consistency'), habitPct, _cyan),
-      (tr('التقدم الدراسي', 'Study progress'), studyPct, _violet),
       (tr('تحقيق الأهداف', 'Goal achievement'), goalPct, _green),
     ];
 

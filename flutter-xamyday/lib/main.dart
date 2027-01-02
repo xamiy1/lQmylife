@@ -10,25 +10,10 @@ import 'core/app_messenger.dart';
 import 'core/app_state.dart';
 import 'core/usage.dart';
 import 'core/cloud.dart';
-import 'sections/health_page.dart';
 import 'sections/home_page.dart';
-import 'sections/health_extra_page.dart';
-import 'sections/health_exercise_page.dart';
-import 'sections/calculator_page.dart';
-import 'sections/study_page.dart';
-import 'sections/dashboards_page.dart';
-import 'sections/contacts_page.dart';
-import 'sections/reports_page.dart';
-import 'sections/fitlife_page.dart';
-import 'sections/exercise_library_page.dart';
-import 'sections/achievements_page.dart';
-import 'sections/labs_page.dart';
-import 'sections/pdf_page.dart';
 import 'sections/life_page.dart';
 import 'sections/life_list_page.dart' show quickAddItem;
 import 'core/notify.dart';
-import 'sections/html_page.dart';
-import 'sections/media_page.dart';
 import 'sections/settings_page.dart';
 import 'core/i18n.dart';
 import 'sections/common.dart';
@@ -294,7 +279,7 @@ class _ShellState extends State<Shell> {
   }
 
   /// Drawer order, grouped by web section (life 1, health 2, reports 4, calculator 10, study 5, HTML 6, PDF 7).
-  static const List<String> _order = ['home', 'life_organizing', 'tasks', 'habits', 'notes', 'goals', 'health_dashboard', 'water', 'sleep', 'exercise', 'weight', 'exercise_library', 'weekly_plans', 'reports', 'calc', 'study_dashboard', 'study_tasks', 'study_timer', 'grades', 'achievements', 'chemistry_lab', 'physics_space', 'html_playground', 'html_projects', 'pdf_reader', 'pdf_library', 'contacts', 'media', 'account', 'settings'];
+  static const List<String> _order = ['home', 'life_organizing', 'tasks', 'habits', 'notes', 'goals', 'account', 'settings'];
 
   /// Header text for each section group in the drawer (web section names).
   static const Map<int, String> _sectionHeader = {
@@ -419,68 +404,8 @@ class _ShellState extends State<Shell> {
         return NotesPage(app: appState);
       case 'goals':
         return GoalsPage(app: appState);
-      case 'health_dashboard':
-        return HealthDashboardPage(app: appState);
-      case 'study_dashboard':
-        return StudyDashboardPage(app: appState);
-      case 'exercise':
-        return ExerciseLandingPage(app: appState);
-      case 'weight':
-        return WeightPage(app: appState);
-      case 'study_tasks':
-        return StudyTasksPage(app: appState);
-      case 'study_timer':
-        return StudyTimerPage(app: appState);
-      case 'grades':
-        return StudyGradesPage(app: appState);
-      case 'calc':
-        return const CalculatorPage();
-      case 'contacts':
-        return ContactVaultPage(app: appState);
-      case 'reports':
-        return ReportsPage(app: appState);
-      case 'fitlife':
-        return FitLifePage(app: appState);
-      case 'exercise_library':
-        return const ExerciseLibraryPage();
-      case 'weekly_plans':
-        return WeeklyPlansPage(app: appState);
-      case 'achievements':
-        return AchievementsPage(app: appState);
       case 'life_organizing':
         return LifeOrganizingPage(app: appState, onOpen: _open);
-      case 'pdf_reader':
-        return PdfReaderPage(app: appState);
-      case 'pdf_library':
-        return PdfLibraryPage(app: appState);
-      case 'html_playground':
-        return HtmlPlaygroundPage(app: appState);
-      case 'html_projects':
-        return HtmlProjectsPage(app: appState);
-      case 'media':
-        return const MediaPage();
-      case 'chemistry_lab':
-        return const LabPlaceholderPage(
-          titleAr: 'المختبر الكيميائي',
-          titleEn: 'Chemical laboratory',
-          headAr: 'بيئة مختبرية كيميائية تفاعلية',
-          headEn: 'Interactive chemical laboratory',
-          bodyAr: 'سيضم هذا القسم بيئة مختبرية تعليمية لاستكشاف العناصر الكيميائية واختبار خصائصها وتفاعلاتها بصورة تفاعلية.',
-          bodyEn: 'An educational laboratory environment for exploring chemical elements and testing their properties and reactions.',
-        );
-      case 'physics_space':
-        return const LabPlaceholderPage(
-          titleAr: 'الفيزياء والفضاء',
-          titleEn: 'Physics & space',
-          headAr: 'عروض وتجارب فيزيائية وفضائية',
-          headEn: 'Physics and space presentations',
-          bodyAr: 'سيقدم هذا القسم عروضاً وتجارب مرئية تفاعلية في الفيزياء والفضاء والظواهر الكونية.',
-          bodyEn: 'Visual interactive presentations and demonstrations about physics, space and cosmic phenomena.',
-        );
-      case 'water':
-        return WaterPage(app: appState);
-      case 'sleep':
-        return SleepPage(app: appState);
       case 'account':
         return AccountPage(app: appState);
       case 'settings':
