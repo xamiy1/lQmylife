@@ -2,6 +2,9 @@ name: Verify released xamyday Dart APK
 
 on:
   workflow_dispatch:
+  push:
+    paths:
+      - ".github/workflows/verify-released-apk.yml"
 
 permissions:
   contents: read
