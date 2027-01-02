@@ -115,10 +115,19 @@ jobs:
           cp flutter-template/signing/debug.keystore "$HOME/.android/debug.keystore"
 
       - name: Render tests (home, life organizing and list must lay out and fade in)
+        id: rtest
         working-directory: flutter_build
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
-          flutter test test/render_test.dart > /tmp/test.txt 2>&1 || { cat /tmp/test.txt; exit 1; }
-          tail -5 /tmp/test.txt
+          set +e
+          flutter test test/render_test.dart > /tmp/test.txt 2>&1
+          code=$?
+          cat /tmp/test.txt
+          if [ "$code" != "0" ]; then
+            gh issue create --repo "${{ github.repository }}" --title "xamyday render tests failed (${GITHUB_SHA:0:7})" --body-file /tmp/test.txt || true
+          fi
+          exit $code
 
       - name: Analyze Dart code
         id: analyze
