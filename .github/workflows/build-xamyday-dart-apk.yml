@@ -201,6 +201,10 @@ jobs:
             "$BT/aapt2" dump badging "$APK" | grep -E "^package|sdkVersion|targetSdk|native-code|uses-permission|launchable" || true
             echo "--- signature"
             "$BT/apksigner" verify --verbose --print-certs "$APK" || true
+            echo "--- minSdk in gradle"
+            grep -n "minSdk" flutter_build/android/app/build.gradle* || echo "no minSdk line"
+            echo "--- manifest uses-sdk"
+            grep -A3 "uses-sdk" /tmp/manifest.txt || echo "no uses-sdk in /tmp/manifest.txt"
             echo "--- entries"
             unzip -l "$APK" | grep -E "classes.dex|AndroidManifest|resources.arsc|lib/" | head -n 20 || true
           } > /tmp/apk-diag.txt 2>&1 || true
