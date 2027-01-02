@@ -415,36 +415,6 @@ class _ShellState extends State<Shell> {
     }
   }
 
-  Widget _toolbar(BuildContext context) {
-    return Material(
-      color: Theme.of(context).colorScheme.surface,
-      child: Row(children: [
-        ThemeToggleButton(app: appState),
-        NoticeButton(app: appState),
-        Tooltip(
-          message: I18n.t('subscription'),
-          child: IconButton(
-            onPressed: () => showSubscriptionDialog(context),
-            icon: const Icon(Icons.workspace_premium_outlined),
-          ),
-        ),
-        _SyncBadge(app: appState),
-        const Spacer(),
-        Tooltip(
-          message: I18n.t('account'),
-          child: IconButton(
-            onPressed: () => _open('account'),
-            icon: const Icon(Icons.account_circle_outlined),
-          ),
-        ),
-        Tooltip(
-          message: I18n.t('exit_app'),
-          child: IconButton(onPressed: _confirmExit, icon: const Icon(Icons.logout_rounded)),
-        ),
-      ]),
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     final keyboardOpen = MediaQuery.viewInsetsOf(context).bottom > 0;
@@ -452,6 +422,9 @@ class _ShellState extends State<Shell> {
     return Scaffold(
       appBar: AppBar(
         foregroundColor: Colors.white,
+        elevation: 0,
+        scrolledUnderElevation: 0,
+        shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(bottom: Radius.circular(26))),
         // The gradient fills the status bar area too, so the bar blends with the app colours.
         flexibleSpace: DecoratedBox(
           decoration: BoxDecoration(gradient: LinearGradient(colors: colors)),
@@ -468,7 +441,7 @@ class _ShellState extends State<Shell> {
           Tooltip(
             message: I18n.t('more_options'),
             child: IconButton(
-              icon: const Icon(Icons.more_vert_rounded),
+              icon: const Icon(Icons.more_horiz_rounded),
               onPressed: () => showGlassMenu(context, [
                 GlassMenuItem(
                   icon: Icons.add_task_rounded,
@@ -476,19 +449,19 @@ class _ShellState extends State<Shell> {
                   onTap: () => quickAddItem(context, appState, 'tasks'),
                 ),
                 GlassMenuItem(
-                  icon: Icons.repeat_rounded,
-                  label: I18n.t('quick_add_habit'),
-                  onTap: () => quickAddItem(context, appState, 'habits'),
+                  icon: appState.db['dark'] == true ? Icons.light_mode_rounded : Icons.dark_mode_rounded,
+                  label: appState.db['dark'] == true ? I18n.t('light_mode') : I18n.t('dark_mode'),
+                  onTap: () => appState.setDark(appState.db['dark'] != true),
                 ),
                 GlassMenuItem(
-                  icon: Icons.sticky_note_2_outlined,
-                  label: I18n.t('quick_add_note'),
-                  onTap: () => quickAddItem(context, appState, 'notes'),
+                  icon: Icons.workspace_premium_outlined,
+                  label: I18n.t('subscription'),
+                  onTap: () => showSubscriptionDialog(context),
                 ),
                 GlassMenuItem(
-                  icon: Icons.flag_outlined,
-                  label: I18n.t('quick_add_goal'),
-                  onTap: () => quickAddItem(context, appState, 'goals'),
+                  icon: Icons.notifications_outlined,
+                  label: I18n.t('notifications'),
+                  onTap: () => showNoticesDialog(context, appState),
                 ),
               ]),
             ),
@@ -501,8 +474,42 @@ class _ShellState extends State<Shell> {
             builder: (ctx, refresh) => ListView(
               padding: EdgeInsets.zero,
               children: [
-                const DrawerHeader(child: Text('xamyday', style: TextStyle(fontSize: 26, fontWeight: FontWeight.w900))),
+                DrawerHeader(
+                  decoration: BoxDecoration(gradient: LinearGradient(colors: colors, begin: Alignment.topLeft, end: Alignment.bottomRight)),
+                  child: Align(
+                    alignment: AlignmentDirectional.bottomStart,
+                    child: Column(mainAxisAlignment: MainAxisAlignment.end, crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Text('xamyday', style: TextStyle(fontSize: 28, fontWeight: FontWeight.w900, color: Colors.white)),
+                      Text(I18n.t('sec_life'), style: const TextStyle(fontSize: 12, color: Colors.white70)),
+                    ]),
+                  ),
+                ),
                 ..._drawerItems(ctx, refresh),
+                const Padding(padding: EdgeInsets.symmetric(vertical: 12), child: FadeDivider()),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                  child: Row(children: [
+                    Expanded(
+                      child: FilledButton.tonalIcon(
+                        onPressed: () {
+                          Scaffold.of(ctx).closeDrawer();
+                          _open('account');
+                        },
+                        icon: const Icon(Icons.account_circle_outlined, size: 18),
+                        label: Text(I18n.t('account')),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: OutlinedButton.icon(
+                        onPressed: _confirmExit,
+                        icon: const Icon(Icons.logout_rounded, size: 18),
+                        label: Text(I18n.t('exit_app')),
+                      ),
+                    ),
+                  ]),
+                ),
+                const SizedBox(height: 16),
               ],
             ),
           ),
@@ -513,11 +520,10 @@ class _ShellState extends State<Shell> {
       body: GestureDetector(
         behavior: HitTestBehavior.translucent,
         onTap: () => FocusManager.instance.primaryFocus?.unfocus(),
-        child: SafeArea(
+        child: AmbientBackground(
+          child: SafeArea(
           bottom: false,
           child: Column(children: [
-            _toolbar(context),
-            const FadeDivider(),
             Expanded(
               child: AnimatedSwitcher(
                 duration: const Duration(milliseconds: 320),
@@ -534,6 +540,7 @@ class _ShellState extends State<Shell> {
               ),
             ),
           ]),
+        ),
         ),
       ),
       bottomNavigationBar: keyboardOpen
@@ -611,39 +618,6 @@ class _ShellState extends State<Shell> {
       default:
         return Icons.home_outlined;
     }
-  }
-}
-
-class _SyncBadge extends StatelessWidget {
-  const _SyncBadge({required this.app});
-  final AppState app;
-
-  @override
-  Widget build(BuildContext context) {
-    IconData icon;
-    String tip;
-    switch (app.syncStatus) {
-      case 'synced':
-        icon = Icons.cloud_done_outlined;
-        tip = I18n.t('synced');
-        break;
-      case 'syncing':
-        icon = Icons.cloud_sync_outlined;
-        tip = '...';
-        break;
-      case 'failed':
-        icon = Icons.cloud_off_outlined;
-        tip = I18n.t('sync_failed');
-        break;
-      case 'offline':
-        icon = Icons.cloud_off_outlined;
-        tip = I18n.t('offline');
-        break;
-      default:
-        icon = Icons.cloud_queue_outlined;
-        tip = I18n.t('sync_off');
-    }
-    return Tooltip(message: tip, child: Icon(icon));
   }
 }
 

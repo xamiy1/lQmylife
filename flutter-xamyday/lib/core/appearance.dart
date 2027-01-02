@@ -245,12 +245,19 @@ ThemeData buildAppTheme(Map<String, dynamic> db, {required bool dark}) {
     cardTheme: CardThemeData(
       color: hexColor(card),
       elevation: 0,
+      margin: const EdgeInsets.symmetric(vertical: 6),
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(radius),
+        borderRadius: BorderRadius.circular(radius < 20 ? 20 : radius),
         side: BorderSide(color: hexColor(border)),
       ),
     ),
-    inputDecorationTheme: InputDecorationTheme(border: field, enabledBorder: field, focusedBorder: field),
+    inputDecorationTheme: InputDecorationTheme(
+      border: field,
+      enabledBorder: field,
+      focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(radius), borderSide: BorderSide(color: hexColor(p1), width: 1.6)),
+      filled: true,
+      fillColor: hexColor(card).withValues(alpha: dark ? 0.6 : 0.9),
+    ),
     filledButtonTheme: FilledButtonThemeData(style: FilledButton.styleFrom(shape: round)),
     elevatedButtonTheme: ElevatedButtonThemeData(style: ElevatedButton.styleFrom(shape: round)),
     outlinedButtonTheme: OutlinedButtonThemeData(style: OutlinedButton.styleFrom(shape: round)),
