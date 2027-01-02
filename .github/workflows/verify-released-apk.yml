@@ -53,7 +53,21 @@ jobs:
               if i.filename.endswith(('.so', '.arsc')) or i.filename == 'AndroidManifest.xml':
                   print(i.filename, "compress_type=", i.compress_type, "header_offset=", i.header_offset)
           PY
-            echo "## Certificate validity (keytool)"
+            echo "## Data offsets of native libraries (16 KB alignment check)"
+          python3 - "$APK" <<'PY'
+          import sys, zipfile, struct
+          z = zipfile.ZipFile(sys.argv[1])
+          with open(sys.argv[1], 'rb') as f:
+              for i in z.infolist():
+                  if not (i.filename.endswith('.so') or i.filename == 'resources.arsc'):
+                      continue
+                  f.seek(i.header_offset)
+                  hdr = f.read(30)
+                  n, m = struct.unpack('<HH', hdr[26:30])
+                  data = i.header_offset + 30 + n + m
+                  print(i.filename, 'data_offset=', data, 'mod16k=', data % 16384, 'mod4k=', data % 4096)
+          PY
+          echo "## Certificate validity (keytool)"
             keytool -printcert -jarfile "$APK" 2>&1 | grep -E "Owner|Valid|Issuer|Signature algorithm" | head -8 || true
             echo "## Manifest (top)"
             "$BT/aapt2" dump xmltree --file AndroidManifest.xml "$APK" | head -30
