@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 
 import '../core/app_state.dart';
 import '../core/i18n.dart';
+import '../core/ui_kit.dart';
 
 /// An app notice derived from the tasks: overdue or due today, not done yet.
 class AppNotice {
@@ -238,7 +239,8 @@ class SectionNavItem {
   final IconData icon;
 }
 
-/// Floating glass bottom bar: rounded, blurred, with a soft highlight under the selected entry.
+/// Floating glass bottom bar with a sliding pill under the selected entry.
+/// Entries share the width equally; the pill glides between them (direction follows the reading direction).
 class SectionNavBar extends StatelessWidget {
   const SectionNavBar({super.key, required this.items, required this.active, required this.onTap});
   final List<SectionNavItem> items;
@@ -248,82 +250,91 @@ class SectionNavBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
+    final index = items.indexWhere((e) => e.page == active);
+    final n = items.length;
     return SafeArea(
       top: false,
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(12, 0, 12, 10),
-        child: ClipRRect(
-          borderRadius: BorderRadius.circular(30),
-          child: BackdropFilter(
-            filter: ImageFilter.blur(sigmaX: 22, sigmaY: 22),
-            child: Container(
-              height: 70,
-              decoration: BoxDecoration(
-                color: cs.surface.withValues(alpha: 0.78),
-                borderRadius: BorderRadius.circular(30),
-                border: Border.all(color: Colors.white.withValues(alpha: 0.32)),
-                boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.12), blurRadius: 22, offset: const Offset(0, 6))],
-              ),
-              child: ListView.builder(
-                scrollDirection: Axis.horizontal,
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
-                itemCount: items.length,
-                itemBuilder: (ctx, i) {
-                  final it = items[i];
-                  final selected = it.page == active;
-                  final color = selected ? cs.primary : cs.onSurface.withValues(alpha: 0.65);
-                  return Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 3),
-                    child: InkWell(
-                      borderRadius: BorderRadius.circular(22),
-                      onTap: () {
-                        HapticFeedback.selectionClick();
-                        onTap(it.page);
-                      },
-                      child: AnimatedContainer(
-                        duration: const Duration(milliseconds: 280),
-                        curve: Curves.easeOutCubic,
-                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
-                        decoration: BoxDecoration(
-                          gradient: selected
-                              ? LinearGradient(colors: [
-                                  cs.primary.withValues(alpha: 0.22),
-                                  cs.secondary.withValues(alpha: 0.16),
-                                ])
-                              : null,
-                          borderRadius: BorderRadius.circular(22),
-                        ),
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            AnimatedScale(
-                              scale: selected ? 1.12 : 1,
-                              duration: const Duration(milliseconds: 280),
-                              curve: Curves.easeOutBack,
-                              child: Icon(it.icon, size: 22, color: color),
-                            ),
-                            const SizedBox(height: 2),
-                            Text(
-                              I18n.t(it.labelKey),
-                              maxLines: 1,
-                              style: TextStyle(
-                                fontSize: 12,
-                                fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
-                                color: color,
+      child: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 620),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(14, 0, 14, 12),
+            child: FrostedPanel(
+              radius: 32,
+              child: SizedBox(
+                height: 72,
+                child: Padding(
+                  padding: const EdgeInsets.all(6),
+                  child: Stack(children: [
+                    if (index >= 0 && n > 0)
+                      AnimatedAlign(
+                        duration: Motion.normal,
+                        curve: Motion.spring,
+                        alignment: AlignmentDirectional(n == 1 ? 0 : -1 + 2 * index / (n - 1), 0),
+                        child: FractionallySizedBox(
+                          widthFactor: 1 / n,
+                          heightFactor: 1,
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 2),
+                            child: DecoratedBox(
+                              decoration: BoxDecoration(
+                                borderRadius: BorderRadius.circular(26),
+                                gradient: LinearGradient(colors: [
+                                  cs.primary.withValues(alpha: 0.26),
+                                  cs.secondary.withValues(alpha: 0.18),
+                                ]),
+                                border: Border.all(color: cs.primary.withValues(alpha: 0.25)),
                               ),
                             ),
-                          ],
+                          ),
                         ),
                       ),
-                    ),
-                  );
-                },
+                    Row(children: [
+                      for (final it in items)
+                        Expanded(child: _NavEntry(item: it, selected: it.page == active, onTap: () {
+                          HapticFeedback.selectionClick();
+                          onTap(it.page);
+                        })),
+                    ]),
+                  ]),
+                ),
               ),
             ),
           ),
         ),
       ),
+    );
+  }
+}
+
+class _NavEntry extends StatelessWidget {
+  const _NavEntry({required this.item, required this.selected, required this.onTap});
+  final SectionNavItem item;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    final color = selected ? cs.primary : cs.onSurface.withValues(alpha: 0.62);
+    return InkWell(
+      borderRadius: BorderRadius.circular(26),
+      onTap: onTap,
+      child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+        AnimatedScale(
+          scale: selected ? 1.14 : 1,
+          duration: Motion.normal,
+          curve: Motion.spring,
+          child: Icon(item.icon, size: 22, color: color),
+        ),
+        const SizedBox(height: 3),
+        Text(
+          I18n.t(item.labelKey),
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: TextStyle(fontSize: 11.5, fontWeight: selected ? FontWeight.w900 : FontWeight.w600, color: color),
+        ),
+      ]),
     );
   }
 }

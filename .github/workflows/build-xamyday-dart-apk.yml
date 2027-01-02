@@ -76,7 +76,7 @@ jobs:
                   '            </intent-filter>\n        '
               ) + s[end:]
           # Task reminders: notification permission (Android 13+) and re-scheduling after a reboot.
-          for perm in ('android.permission.POST_NOTIFICATIONS', 'android.permission.RECEIVE_BOOT_COMPLETED'):
+          for perm in ('android.permission.POST_NOTIFICATIONS', 'android.permission.RECEIVE_BOOT_COMPLETED', 'android.permission.SCHEDULE_EXACT_ALARM'):
               if perm not in s:
                   s = s.replace('<manifest xmlns:android="http://schemas.android.com/apk/res/android">',
                                 '<manifest xmlns:android="http://schemas.android.com/apk/res/android">\n    <uses-permission android:name="%s" />' % perm, 1)

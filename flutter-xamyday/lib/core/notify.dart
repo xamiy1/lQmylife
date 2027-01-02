@@ -33,6 +33,46 @@ class Reminders {
     }
   }
 
+  /// Asks Android for permission to schedule exact alarms (Android 12+). Returns whether exact timing is allowed.
+  static Future<bool> requestExactAlarms() async {
+    try {
+      await init();
+      final android = _plugin.resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>();
+      if (android == null) return false;
+      if (await android.canScheduleExactNotifications() ?? false) return true;
+      await android.requestExactAlarmsPermission();
+      return await android.canScheduleExactNotifications() ?? false;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// Shows one notification now, to check that alerts reach the user.
+  static Future<bool> showTest(String title, String body) async {
+    try {
+      if (!await requestPermission()) return false;
+      await _plugin.show(
+        _testId,
+        title,
+        body,
+        const NotificationDetails(
+          android: AndroidNotificationDetails(
+            'task_due',
+            'Task due time',
+            channelDescription: 'Alerts when a task is due',
+            importance: Importance.high,
+            priority: Priority.high,
+          ),
+        ),
+      );
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  static const int _testId = 0x3ffffff0;
+
   /// Re-schedules after a save; several saves in a row are merged into one pass.
   static void scheduleSoon(Map<String, dynamic> db) {
     _debounce?.cancel();
@@ -49,6 +89,11 @@ class Reminders {
       final tasks = db['tasks'];
       if (tasks is! List) return;
       final now = DateTime.now().millisecondsSinceEpoch;
+      // Exact timing only when Android allows it (Android 14+ can withhold it); otherwise close to the time.
+      final exact = await _plugin
+              .resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>()
+              ?.canScheduleExactNotifications() ??
+          false;
       var count = 0;
       for (final e in tasks.whereType<Map>()) {
         if (count >= 60) break;
@@ -68,7 +113,7 @@ class Reminders {
               priority: Priority.high,
             ),
           ),
-          androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+          androidScheduleMode: exact ? AndroidScheduleMode.exactAllowWhileIdle : AndroidScheduleMode.inexactAllowWhileIdle,
           uiLocalNotificationDateInterpretation: UILocalNotificationDateInterpretation.absoluteTime,
         );
         count++;

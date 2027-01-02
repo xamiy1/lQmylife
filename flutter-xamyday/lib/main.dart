@@ -14,6 +14,7 @@ import 'sections/home_page.dart';
 import 'sections/life_page.dart';
 import 'sections/life_list_page.dart' show quickAddItem;
 import 'core/notify.dart';
+import 'package:quick_actions/quick_actions.dart';
 import 'sections/settings_page.dart';
 import 'core/i18n.dart';
 import 'sections/common.dart';
@@ -45,14 +46,16 @@ class XamydayApp extends StatelessWidget {
     return ListenableBuilder(
       listenable: appState,
       builder: (context, _) {
-        final dark = appState.db['dark'] == true;
+        // Platform brightness drives the 'system' theme and the palette colours (titleColors).
+        systemDarkNow = MediaQuery.platformBrightnessOf(context) == Brightness.dark;
+        final mode = themeModeOf(appState.db);
         return MaterialApp(
           title: 'xamyday',
           scaffoldMessengerKey: appMessengerKey,
           debugShowCheckedModeBanner: false,
           theme: buildAppTheme(appState.db, dark: false),
           darkTheme: buildAppTheme(appState.db, dark: true),
-          themeMode: dark ? ThemeMode.dark : ThemeMode.light,
+          themeMode: mode == 'dark' ? ThemeMode.dark : mode == 'light' ? ThemeMode.light : ThemeMode.system,
           builder: (context, child) => Directionality(
             textDirection: I18n.ar ? TextDirection.rtl : TextDirection.ltr,
             // Web font size (body font-small / large): a text scale on the 15px base.
@@ -270,6 +273,21 @@ class _ShellState extends State<Shell> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       Reminders.requestPermission().then((_) => Reminders.syncTasks(appState.db));
     });
+    _setupQuickActions();
+  }
+
+  /// Long-press on the app icon: "new task" and "new note". Handled once the shell is on screen.
+  void _setupQuickActions() {
+    final qa = QuickActions();
+    qa.initialize((type) {
+      if (!mounted) return;
+      if (type == 'add_task') quickAddItem(context, appState, 'tasks');
+      if (type == 'add_note') quickAddItem(context, appState, 'notes');
+    });
+    qa.setShortcutItems([
+      ShortcutItem(type: 'add_task', localizedTitle: I18n.t('quick_add_task')),
+      ShortcutItem(type: 'add_note', localizedTitle: I18n.t('quick_add_note')),
+    ]);
   }
 
   @override
@@ -449,9 +467,9 @@ class _ShellState extends State<Shell> {
                   onTap: () => quickAddItem(context, appState, 'tasks'),
                 ),
                 GlassMenuItem(
-                  icon: appState.db['dark'] == true ? Icons.light_mode_rounded : Icons.dark_mode_rounded,
-                  label: appState.db['dark'] == true ? I18n.t('light_mode') : I18n.t('dark_mode'),
-                  onTap: () => appState.setDark(appState.db['dark'] != true),
+                  icon: isDarkActive(appState.db) ? Icons.light_mode_rounded : Icons.dark_mode_rounded,
+                  label: isDarkActive(appState.db) ? I18n.t('light_mode') : I18n.t('dark_mode'),
+                  onTap: () => appState.setThemeMode(isDarkActive(appState.db) ? 'light' : 'dark'),
                 ),
                 GlassMenuItem(
                   icon: Icons.workspace_premium_outlined,

@@ -16,6 +16,8 @@ import '../core/i18n.dart';
 import '../core/notify.dart';
 import '../core/rewards.dart';
 import '../core/util.dart';
+import '../core/ui_kit.dart';
+import '../core/appearance.dart';
 import 'common.dart';
 
 int _asInt(Object? v) => v is num ? v.toInt() : 0;
@@ -255,11 +257,29 @@ class _SettingsPageState extends State<SettingsPage> {
           ),
         )),
         ('appearance', Card(
-          child: SwitchListTile(
-            secondary: const Icon(Icons.dark_mode_outlined),
-            title: Text(I18n.t('dark_mode')),
-            value: app.db['dark'] == true,
-            onChanged: (v) => app.setDark(v),
+          child: Padding(
+            padding: const EdgeInsets.all(14),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Row(children: [
+                const Icon(Icons.dark_mode_outlined),
+                const SizedBox(width: 10),
+                Text(I18n.t('theme_mode'), style: const TextStyle(fontWeight: FontWeight.w800)),
+              ]),
+              const SizedBox(height: 12),
+              SizedBox(
+                width: double.infinity,
+                child: SegmentedButton<String>(
+                  showSelectedIcon: false,
+                  segments: [
+                    ButtonSegment(value: 'system', icon: const Icon(Icons.phone_android_rounded), label: Text(I18n.t('theme_system'))),
+                    ButtonSegment(value: 'light', icon: const Icon(Icons.light_mode_rounded), label: Text(I18n.t('theme_light'))),
+                    ButtonSegment(value: 'dark', icon: const Icon(Icons.dark_mode_rounded), label: Text(I18n.t('theme_dark'))),
+                  ],
+                  selected: {themeModeOf(app.db)},
+                  onSelectionChanged: (s) => app.setThemeMode(s.first),
+                ),
+              ),
+            ]),
           ),
         )),
         ('general', Card(
@@ -652,13 +672,41 @@ class _SettingsPageState extends State<SettingsPage> {
           ),
         )),
         ('notifications', Card(
-          child: SwitchListTile(
-            secondary: const Icon(Icons.alarm_rounded),
-            title: Text(I18n.t('set_notify')),
-            subtitle: Text(I18n.t('set_notify_sub')),
-            value: (widget.app.db['preferences'] as Map)['taskAlerts'] != false,
-            onChanged: _setTaskAlerts,
-          ),
+          child: Column(children: [
+            SwitchListTile(
+              secondary: const Icon(Icons.alarm_rounded),
+              title: Text(I18n.t('set_notify')),
+              subtitle: Text(I18n.t('set_notify_sub')),
+              value: (widget.app.db['preferences'] as Map)['taskAlerts'] != false,
+              onChanged: _setTaskAlerts,
+            ),
+            ListTile(
+              leading: const Icon(Icons.timer_outlined),
+              title: Text(I18n.t('exact_alarm')),
+              subtitle: Text(I18n.t('exact_alarm_desc')),
+              trailing: const Icon(Icons.chevron_right_rounded),
+              onTap: () async {
+                final ok = await Reminders.requestExactAlarms();
+                await Reminders.syncTasks(widget.app.db);
+                if (!mounted) return;
+                ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+                  content: Text(ok ? I18n.t('exact_alarm') : I18n.t('exact_alarm_desc')),
+                ));
+              },
+            ),
+            ListTile(
+              leading: const Icon(Icons.notifications_active_outlined),
+              title: Text(I18n.t('notif_test')),
+              trailing: const Icon(Icons.send_rounded),
+              onTap: () async {
+                final ok = await Reminders.showTest('xamyday', I18n.t('notif_test_body'));
+                if (!mounted) return;
+                ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+                  content: Text(ok ? I18n.t('notif_test') : I18n.t('notif_overdue')),
+                ));
+              },
+            ),
+          ]),
         )),
         ('about', Card(
           child: ListTile(
@@ -672,7 +720,7 @@ class _SettingsPageState extends State<SettingsPage> {
     final shown = [for (final e in items) if (e.$1 == widget.category) e.$2];
     return Scaffold(
       appBar: AppBar(title: Text(I18n.t(_catKey(widget.category!)))),
-      body: ListView(padding: const EdgeInsets.all(16), children: shown),
+      body: ResponsiveBody(child: ListView(padding: const EdgeInsets.fromLTRB(16, 12, 16, 120), children: shown)),
     );
   }
 
@@ -695,13 +743,18 @@ class _SettingsPageState extends State<SettingsPage> {
       ('data', Icons.storage_rounded),
       ('about', Icons.info_outline_rounded),
     ];
-    return ListView(
-      padding: const EdgeInsets.all(16),
+    return ResponsiveBody(child: ListView(
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 120),
       children: [
-        Text(I18n.t('settings'), style: Theme.of(context).textTheme.headlineSmall),
-        const SizedBox(height: 12),
-        for (final c in cats)
-          Card(
+        GradientHeader(
+          title: I18n.t('settings'),
+          subtitle: I18n.t('set_hub_sub'),
+          icon: Icons.tune_rounded,
+          colors: titleColors(widget.app.db),
+        ),
+        const SizedBox(height: 14),
+        for (final (i, c) in cats.indexed)
+          SlideFadeIn(index: i, child: Card(
             child: ListTile(
               leading: Icon(c.$2),
               title: Text(I18n.t(_catKey(c.$1))),
@@ -710,8 +763,8 @@ class _SettingsPageState extends State<SettingsPage> {
                 builder: (_) => SettingsPage(app: widget.app, category: c.$1),
               )),
             ),
-          ),
-        Card(
+          )),
+        SlideFadeIn(index: cats.length, child: Card(
           child: ListTile(
             leading: const Icon(Icons.person_outline),
             title: Text(I18n.t('account')),
@@ -720,9 +773,9 @@ class _SettingsPageState extends State<SettingsPage> {
               builder: (_) => AccountPage(app: widget.app),
             )),
           ),
-        ),
+        )),
       ],
-    );
+    ));
   }
 }
 

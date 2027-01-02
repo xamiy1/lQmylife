@@ -144,6 +144,21 @@ double appearanceTextScale(Map<String, dynamic> db) {
 }
 
 /// Web body radius-sharp (--r 10px), medium (20px, default) and round (26px).
+/// Platform brightness, refreshed by the app on every build (see XamydayApp).
+bool systemDarkNow = false;
+
+/// Theme choice: 'system' (default on first run, follows the phone), 'light' or 'dark'.
+String themeModeOf(Map<String, dynamic> db) {
+  final v = db['themeMode'];
+  return v == 'light' || v == 'dark' ? v as String : 'system';
+}
+
+/// True when the dark palette is showing right now.
+bool isDarkActive(Map<String, dynamic> db) {
+  final m = themeModeOf(db);
+  return m == 'dark' || (m == 'system' && systemDarkNow);
+}
+
 double appearanceRadius(Map<String, dynamic> db) {
   switch (_prefs(db)['radius']) {
     case 'sharp':
@@ -159,7 +174,7 @@ double appearanceRadius(Map<String, dynamic> db) {
 List<Color> titleColors(Map<String, dynamic> db) {
   final p = _prefs(db);
   final accent = accents[p['accent']] ?? accents['blue']!;
-  final dark = db['dark'] == true;
+  final dark = isDarkActive(db);
   if (p['titleAccent'] == 'custom') {
     return [
       hexColor((p['titleCustom1'] ?? '#4f7cff').toString()),

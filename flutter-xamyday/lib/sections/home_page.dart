@@ -4,6 +4,7 @@ import '../core/clock.dart';
 import '../core/app_state.dart';
 import '../core/i18n.dart';
 import '../core/util.dart';
+import '../core/ui_kit.dart';
 
 /// Bilingual label: Arabic or English depending on the app language.
 String tr(String ar, String en) => I18n.ar ? ar : en;
@@ -114,21 +115,22 @@ class HomePage extends StatelessWidget {
             : "You've completed $done of ${tasks.length} tasks. ${open > 0 ? 'Pick one remaining task and get started.' : 'Great work—there are no open tasks in this section.'}")
         : tr('أضف أول مهمة لتبدأ لوحة التحكم بعرض تقدمك الحقيقي.', 'Add your first task to start tracking real progress here.');
 
-    return ListView(
+    return ResponsiveBody(
+      child: ListView(
       padding: const EdgeInsets.all(16),
       children: [
-        _hero(context, now, taskPct, done, tasks.length, open, tasks.length, habits.length, goals.length, notes.length),
+        SlideFadeIn(index: 0, child: _hero(context, now, taskPct, done, tasks.length, open, tasks.length, habits.length, goals.length, notes.length)),
         const SizedBox(height: 20),
         _sectionTitle(context, 'LIVE DATA / 01', tr('مراكزك الرئيسية', 'Your control panels'), tr('بيانات من التطبيق', 'APP CONNECTED DATA')),
         const SizedBox(height: 10),
         GridView.count(
-          crossAxisCount: 2,
+          crossAxisCount: gridColumnsFor(MediaQuery.sizeOf(context).width, min: 2),
           shrinkWrap: true,
           physics: const NeverScrollableScrollPhysics(),
           mainAxisSpacing: 10,
           crossAxisSpacing: 10,
           childAspectRatio: 1.25,
-          children: [for (final c in cards) _cardTile(context, c)],
+          children: [for (final (i, c) in cards.indexed) SlideFadeIn(index: i + 1, child: _cardTile(context, c))],
         ),
         const SizedBox(height: 20),
         _sectionTitle(context, 'ANALYTICS / 02', tr('مؤشرات الأداء', 'Performance analytics'), tr('الحالة الحالية', 'CURRENT STATE')),
@@ -183,6 +185,7 @@ class HomePage extends StatelessWidget {
           ]),
         ),
       ],
+    ),
     );
   }
 

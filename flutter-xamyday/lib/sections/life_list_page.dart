@@ -11,6 +11,8 @@ import '../core/i18n.dart';
 import '../core/life.dart';
 import '../core/util.dart';
 import 'common.dart';
+import '../core/appearance.dart';
+import '../core/ui_kit.dart';
 import 'life_completion.dart';
 
 /// Web PRIORITY_KEYS order. The web shows the raw key (ui, un, ni, nn) on the task line.
@@ -148,11 +150,19 @@ class _LifeListPageState extends State<LifeListPage> {
   @override
   Widget build(BuildContext context) {
     final items = _items();
-    return ListView(
-      padding: const EdgeInsets.all(16),
+    final colors = titleColors(widget.app.db);
+    final doneCount = items.where((x) => x['done'] == true).length;
+    return ResponsiveBody(
+      child: ListView(
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 120),
       children: [
-        Text(_pageTitle(widget.type), style: Theme.of(context).textTheme.headlineSmall),
-        const SizedBox(height: 12),
+        GradientHeader(
+          title: _pageTitle(widget.type),
+          subtitle: '${items.length} · $doneCount ✓',
+          icon: _headerIcon(widget.type),
+          colors: colors,
+        ),
+        const SizedBox(height: 14),
         SearchField(onChanged: (v) => setState(() => _query = v)),
         const SizedBox(height: 6),
         Row(
@@ -173,9 +183,23 @@ class _LifeListPageState extends State<LifeListPage> {
         else if (_grid)
           _gridRows(context, items)
         else
-          for (final x in items) _item(context, x),
+          for (final (i, x) in items.indexed) SlideFadeIn(index: i, child: _item(context, x)),
       ],
+      ),
     );
+  }
+
+  static IconData _headerIcon(String type) {
+    switch (type) {
+      case 'habits':
+        return Icons.repeat_rounded;
+      case 'notes':
+        return Icons.sticky_note_2_outlined;
+      case 'goals':
+        return Icons.flag_rounded;
+      default:
+        return Icons.check_circle_outline_rounded;
+    }
   }
 
   String _extraLine(Map<String, dynamic> x) {

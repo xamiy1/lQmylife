@@ -69,8 +69,11 @@ class AppState extends ChangeNotifier {
     save();
   }
 
-  void setDark(bool dark) {
-    db['dark'] = dark;
+  void setDark(bool dark) => setThemeMode(dark ? 'dark' : 'light');
+
+  /// 'system', 'light' or 'dark'.
+  void setThemeMode(String mode) {
+    db['themeMode'] = mode;
     save();
   }
 

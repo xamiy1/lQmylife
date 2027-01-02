@@ -14,7 +14,7 @@ const int backupSchemaVersion = 1;
 const int backupMaxBytes = 25 * 1024 * 1024;
 
 const List<String> backupAllowedKeys = [
-  'tasks', 'habits', 'notes', 'water', 'waterGoal', 'sleep', 'exercises', 'weights', 'dark',
+  'tasks', 'habits', 'notes', 'water', 'waterGoal', 'sleep', 'exercises', 'weights', 'dark', 'themeMode',
   'fitlife', 'study', 'html', 'pdfs', 'goals', 'lifeAchievements', 'levels', 'auth',
   'preferences', 'achievements', 'profile', 'waterDaily', 'waterGoalLockedAt', 'waterGoalMl',
 ];
