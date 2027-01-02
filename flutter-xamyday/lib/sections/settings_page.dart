@@ -880,11 +880,16 @@ class _AccountPageState extends State<AccountPage> {
     final email = (auth['email'] ?? '').toString();
     return ListenableBuilder(
       listenable: app,
-      builder: (context, _) => ListView(
-        padding: const EdgeInsets.all(16),
+      builder: (context, _) => ResponsiveBody(child: ListView(
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 120),
         children: [
-          Text(I18n.t('account'), style: Theme.of(context).textTheme.headlineSmall),
-          const SizedBox(height: 12),
+          GradientHeader(
+            title: I18n.t('account'),
+            subtitle: signedIn ? email : I18n.t('skip_login'),
+            icon: Icons.person_rounded,
+            colors: titleColors(app.db),
+          ),
+          const SizedBox(height: 14),
           Card(
             child: ListTile(
               leading: const Icon(Icons.person),
@@ -1014,7 +1019,7 @@ class _AccountPageState extends State<AccountPage> {
             ),
         ],
       ),
-    );
+      ));
   }
 }
 

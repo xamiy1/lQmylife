@@ -278,7 +278,24 @@ ThemeData buildAppTheme(Map<String, dynamic> db, {required bool dark}) {
     outlinedButtonTheme: OutlinedButtonThemeData(style: OutlinedButton.styleFrom(shape: round)),
     textButtonTheme: TextButtonThemeData(style: TextButton.styleFrom(shape: round)),
     dialogTheme: DialogThemeData(shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(radius + 6))),
-    snackBarTheme: SnackBarThemeData(behavior: SnackBarBehavior.floating, shape: round),
+    snackBarTheme: SnackBarThemeData(behavior: SnackBarBehavior.floating, shape: round, elevation: 6),
+    appBarTheme: AppBarTheme(
+      centerTitle: false,
+      elevation: 0,
+      scrolledUnderElevation: 0,
+      backgroundColor: hexColor(bg),
+      foregroundColor: hexColor(text),
+      titleTextStyle: TextStyle(fontSize: 18, fontWeight: FontWeight.w900, color: hexColor(text)),
+    ),
+    listTileTheme: ListTileThemeData(
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 2),
+    ),
+    dividerTheme: DividerThemeData(color: hexColor(border), space: 1),
+    tooltipTheme: TooltipThemeData(
+      decoration: BoxDecoration(color: hexColor(text).withValues(alpha: 0.92), borderRadius: BorderRadius.circular(10)),
+      textStyle: TextStyle(color: hexColor(bg), fontSize: 12, fontWeight: FontWeight.w600),
+    ),
     popupMenuTheme: PopupMenuThemeData(shape: round),
     bottomSheetTheme: BottomSheetThemeData(
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(radius + 6))),
