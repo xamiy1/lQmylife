@@ -149,8 +149,9 @@ jobs:
       - name: Check the APK accepts Android 5.0 (minSdk 21)
         run: |
           BT=$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 | sort | tail -n 1)
-          "$BT/aapt2" dump badging flutter_build/build/app/outputs/flutter-apk/app-release.apk | tee /tmp/badging.txt | grep -E "^package|sdkVersion|targetSdk"
-          grep -q "sdkVersion:'21'" /tmp/badging.txt
+          APK=flutter_build/build/app/outputs/flutter-apk/app-release.apk
+          "$BT/aapt2" dump xmltree --file AndroidManifest.xml "$APK" | tee /tmp/manifest.txt | grep -A3 "uses-sdk"
+          grep -q "minSdkVersion(0x0101020c)=21" /tmp/manifest.txt
 
       - name: Publish build output when the APK build fails
         if: failure() && steps.build.outputs.code != '0'
