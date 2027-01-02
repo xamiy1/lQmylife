@@ -44,15 +44,15 @@ jobs:
             done
             echo "## Duplicate ZIP entries and alignment"
             python3 - "$APK" <<'PY'
-            import sys, zipfile, collections
-            z = zipfile.ZipFile(sys.argv[1])
-            names = [i.filename for i in z.infolist()]
-            dups = [n for n, c in collections.Counter(names).items() if c > 1]
-            print("entries:", len(names), "duplicates:", dups or "none")
-            for i in z.infolist():
-                if i.filename.endswith(('.so', '.arsc')) or i.filename == 'AndroidManifest.xml':
-                    print(i.filename, "compress_type=", i.compress_type, "header_offset=", i.header_offset)
-            PY
+          import sys, zipfile, collections
+          z = zipfile.ZipFile(sys.argv[1])
+          names = [i.filename for i in z.infolist()]
+          dups = [n for n, c in collections.Counter(names).items() if c > 1]
+          print("entries:", len(names), "duplicates:", dups or "none")
+          for i in z.infolist():
+              if i.filename.endswith(('.so', '.arsc')) or i.filename == 'AndroidManifest.xml':
+                  print(i.filename, "compress_type=", i.compress_type, "header_offset=", i.header_offset)
+          PY
             echo "## Certificate validity (keytool)"
             keytool -printcert -jarfile "$APK" 2>&1 | grep -E "Owner|Valid|Issuer|Signature algorithm" | head -8 || true
             echo "## Manifest (top)"
