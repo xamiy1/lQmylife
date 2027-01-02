@@ -168,7 +168,7 @@ class _HtmlPlaygroundPageState extends State<HtmlPlaygroundPage> {
         const SizedBox(height: 10),
         TextField(
           controller: _name,
-          decoration: InputDecoration(labelText: I18n.t('hp_name'), border: const OutlineInputBorder()),
+          decoration: InputDecoration(labelText: I18n.t('hp_name'), border: const OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(16)))),
           onChanged: (v) {
             htmlState(_db)['currentName'] = v.trim().isEmpty ? 'Project' : v.trim();
             _scheduleSave();
@@ -215,7 +215,7 @@ class _HtmlPlaygroundPageState extends State<HtmlPlaygroundPage> {
         const SizedBox(height: 6),
         Container(
           height: 320,
-          decoration: BoxDecoration(border: Border.all(color: Colors.black26), borderRadius: BorderRadius.circular(8)),
+          decoration: BoxDecoration(border: Border.all(color: Colors.black26), borderRadius: BorderRadius.circular(16)),
           clipBehavior: Clip.antiAlias,
           child: WebViewWidget(controller: _web),
         ),

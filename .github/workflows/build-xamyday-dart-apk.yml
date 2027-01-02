@@ -75,6 +75,11 @@ jobs:
                   '                <data android:scheme="xamyday" android:host="auth-callback" />\n'
                   '            </intent-filter>\n        '
               ) + s[end:]
+          # Task reminders: notification permission (Android 13+) and re-scheduling after a reboot.
+          for perm in ('android.permission.POST_NOTIFICATIONS', 'android.permission.RECEIVE_BOOT_COMPLETED'):
+              if perm not in s:
+                  s = s.replace('<manifest xmlns:android="http://schemas.android.com/apk/res/android">',
+                                '<manifest xmlns:android="http://schemas.android.com/apk/res/android">\n    <uses-permission android:name="%s" />' % perm, 1)
           open(path, 'w', encoding='utf-8').write(s)
           PY
 
@@ -85,6 +90,8 @@ jobs:
           # runs after the generated android block, so this minSdk wins.
           if [ -f flutter_build/android/app/build.gradle.kts ]; then
             printf '\nandroid { defaultConfig { minSdk = 24 } }\n' >> flutter_build/android/app/build.gradle.kts
+            # Plugins used here (flutter_local_notifications) need core library desugaring.
+            printf '\nandroid { compileOptions { isCoreLibraryDesugaringEnabled = true } }\ndependencies { coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4") }\n' >> flutter_build/android/app/build.gradle.kts
             tail -n 3 flutter_build/android/app/build.gradle.kts
           else
             printf '\nandroid { defaultConfig { minSdk 24 } }\n' >> flutter_build/android/app/build.gradle

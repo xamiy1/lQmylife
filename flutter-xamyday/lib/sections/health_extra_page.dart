@@ -98,10 +98,10 @@ class _WeightPageState extends State<WeightPage> {
               TextField(
                 controller: _kg,
                 keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                decoration: InputDecoration(labelText: tr('الوزن بالكيلوغرام', 'Weight in kg'), border: const OutlineInputBorder()),
+                decoration: InputDecoration(labelText: tr('الوزن بالكيلوغرام', 'Weight in kg'), border: const OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(16)))),
               ),
               const SizedBox(height: 8),
-              TextField(controller: _note, decoration: InputDecoration(labelText: tr('ملاحظة', 'Note'), border: const OutlineInputBorder())),
+              TextField(controller: _note, decoration: InputDecoration(labelText: tr('ملاحظة', 'Note'), border: const OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(16))))),
               const SizedBox(height: 8),
               FilledButton(onPressed: _add, child: Text(tr('تسجيل الوزن', 'Save reading'))),
             ]),
@@ -165,7 +165,7 @@ class _WeightPageState extends State<WeightPage> {
                           heightFactor: ((((kgs[i] - lo) / range) * 75 + 20) < 8 ? 8 : ((kgs[i] - lo) / range) * 75 + 20) / 100,
                           child: Tooltip(
                             message: '${kgs[i].toStringAsFixed(1)} ${tr('كغ', 'kg')}',
-                            child: Container(decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(6))),
+                            child: Container(decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(16))),
                           ),
                         ),
                       ),

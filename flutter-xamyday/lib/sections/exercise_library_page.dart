@@ -58,7 +58,7 @@ class _ExerciseLibraryPageState extends State<ExerciseLibraryPage> {
   Widget _badge(int diff) {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-      decoration: BoxDecoration(color: _diffColor(diff).withValues(alpha: 0.15), borderRadius: BorderRadius.circular(8)),
+      decoration: BoxDecoration(color: _diffColor(diff).withValues(alpha: 0.15), borderRadius: BorderRadius.circular(16)),
       child: Text(_diffLabel(diff), style: TextStyle(color: _diffColor(diff), fontWeight: FontWeight.w700)),
     );
   }

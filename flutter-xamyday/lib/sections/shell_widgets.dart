@@ -2,6 +2,7 @@
 import 'dart:ui';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../core/app_state.dart';
 import '../core/i18n.dart';
@@ -216,7 +217,7 @@ class SectionNavItem {
   final IconData icon;
 }
 
-/// Bottom bar with the names of the main sections (horizontal, scrolls when there are many).
+/// Floating glass bottom bar: rounded, blurred, with a soft highlight under the selected entry.
 class SectionNavBar extends StatelessWidget {
   const SectionNavBar({super.key, required this.items, required this.active, required this.onTap});
   final List<SectionNavItem> items;
@@ -226,55 +227,79 @@ class SectionNavBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
-    return Material(
-      color: cs.surface,
-      elevation: 8,
-      child: SafeArea(
-        top: false,
-        child: SizedBox(
-          height: 64,
-          child: ListView.builder(
-            scrollDirection: Axis.horizontal,
-            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-            itemCount: items.length,
-            itemBuilder: (ctx, i) {
-              final it = items[i];
-              final selected = it.page == active;
-              final color = selected ? cs.primary : cs.onSurface.withValues(alpha: 0.7);
-              return Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 3),
-                child: InkWell(
-                  borderRadius: BorderRadius.circular(16),
-                  onTap: () => onTap(it.page),
-                  child: AnimatedContainer(
-                    duration: const Duration(milliseconds: 220),
-                    curve: Curves.easeOutCubic,
-                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-                    decoration: BoxDecoration(
-                      color: selected ? cs.primary.withValues(alpha: 0.14) : Colors.transparent,
-                      borderRadius: BorderRadius.circular(16),
-                    ),
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Icon(it.icon, size: 20, color: color),
-                        const SizedBox(height: 2),
-                        Text(
-                          I18n.t(it.labelKey),
-                          maxLines: 1,
-                          style: TextStyle(
-                            fontSize: 12,
-                            fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
-                            color: color,
-                          ),
+    return SafeArea(
+      top: false,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(12, 0, 12, 10),
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(30),
+          child: BackdropFilter(
+            filter: ImageFilter.blur(sigmaX: 22, sigmaY: 22),
+            child: Container(
+              height: 70,
+              decoration: BoxDecoration(
+                color: cs.surface.withValues(alpha: 0.78),
+                borderRadius: BorderRadius.circular(30),
+                border: Border.all(color: Colors.white.withValues(alpha: 0.32)),
+                boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.12), blurRadius: 22, offset: const Offset(0, 6))],
+              ),
+              child: ListView.builder(
+                scrollDirection: Axis.horizontal,
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+                itemCount: items.length,
+                itemBuilder: (ctx, i) {
+                  final it = items[i];
+                  final selected = it.page == active;
+                  final color = selected ? cs.primary : cs.onSurface.withValues(alpha: 0.65);
+                  return Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 3),
+                    child: InkWell(
+                      borderRadius: BorderRadius.circular(22),
+                      onTap: () {
+                        HapticFeedback.selectionClick();
+                        onTap(it.page);
+                      },
+                      child: AnimatedContainer(
+                        duration: const Duration(milliseconds: 280),
+                        curve: Curves.easeOutCubic,
+                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
+                        decoration: BoxDecoration(
+                          gradient: selected
+                              ? LinearGradient(colors: [
+                                  cs.primary.withValues(alpha: 0.22),
+                                  cs.secondary.withValues(alpha: 0.16),
+                                ])
+                              : null,
+                          borderRadius: BorderRadius.circular(22),
                         ),
-                      ],
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            AnimatedScale(
+                              scale: selected ? 1.12 : 1,
+                              duration: const Duration(milliseconds: 280),
+                              curve: Curves.easeOutBack,
+                              child: Icon(it.icon, size: 22, color: color),
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              I18n.t(it.labelKey),
+                              maxLines: 1,
+                              style: TextStyle(
+                                fontSize: 12,
+                                fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
+                                color: color,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
                     ),
-                  ),
-                ),
-              );
-            },
+                  );
+                },
+              ),
+            ),
           ),
         ),
       ),

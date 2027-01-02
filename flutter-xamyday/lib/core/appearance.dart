@@ -147,7 +147,7 @@ double appearanceTextScale(Map<String, dynamic> db) {
 double appearanceRadius(Map<String, dynamic> db) {
   switch (_prefs(db)['radius']) {
     case 'sharp':
-      return 10;
+      return 18;
     case 'round':
       return 26;
     default:
@@ -223,6 +223,8 @@ ThemeData buildAppTheme(Map<String, dynamic> db, {required bool dark}) {
     outline: hexColor(border),
   );
   final radius = appearanceRadius(db);
+  final round = RoundedRectangleBorder(borderRadius: BorderRadius.circular(radius));
+  final field = OutlineInputBorder(borderRadius: BorderRadius.circular(radius));
   const none = NoTransitionsBuilder();
   return ThemeData(
     useMaterial3: true,
@@ -242,10 +244,22 @@ ThemeData buildAppTheme(Map<String, dynamic> db, {required bool dark}) {
     scaffoldBackgroundColor: hexColor(bg),
     cardTheme: CardThemeData(
       color: hexColor(card),
+      elevation: 0,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(radius),
         side: BorderSide(color: hexColor(border)),
       ),
+    ),
+    inputDecorationTheme: InputDecorationTheme(border: field, enabledBorder: field, focusedBorder: field),
+    filledButtonTheme: FilledButtonThemeData(style: FilledButton.styleFrom(shape: round)),
+    elevatedButtonTheme: ElevatedButtonThemeData(style: ElevatedButton.styleFrom(shape: round)),
+    outlinedButtonTheme: OutlinedButtonThemeData(style: OutlinedButton.styleFrom(shape: round)),
+    textButtonTheme: TextButtonThemeData(style: TextButton.styleFrom(shape: round)),
+    dialogTheme: DialogThemeData(shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(radius + 6))),
+    snackBarTheme: SnackBarThemeData(behavior: SnackBarBehavior.floating, shape: round),
+    popupMenuTheme: PopupMenuThemeData(shape: round),
+    bottomSheetTheme: BottomSheetThemeData(
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(radius + 6))),
     ),
   );
 }

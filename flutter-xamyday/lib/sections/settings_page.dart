@@ -8,12 +8,12 @@ import '../core/achievements.dart';
 import '../core/appearance.dart';
 import '../core/clock.dart';
 import '../core/countries.dart';
-import '../core/sections.dart';
 import '../core/app_state.dart';
 import '../core/backup.dart';
 import '../core/cloud.dart';
 import '../core/db.dart';
 import '../core/i18n.dart';
+import '../core/notify.dart';
 import '../core/rewards.dart';
 import '../core/util.dart';
 import 'common.dart';
@@ -49,8 +49,10 @@ TimeOfDay _parseHhmm(String s) {
 }
 
 class SettingsPage extends StatefulWidget {
-  const SettingsPage({super.key, required this.app});
+  const SettingsPage({super.key, required this.app, this.category});
   final AppState app;
+  /// null: the settings hub; otherwise one category page (appearance, general, ...).
+  final String? category;
 
   @override
   State<SettingsPage> createState() => _SettingsPageState();
@@ -63,7 +65,6 @@ class _SettingsPageState extends State<SettingsPage> {
   late String _zone;
   late final TextEditingController _hour;
   late final TextEditingController _minute;
-  late Set<int> _sections;
   late final TextEditingController _region;
   late String _dayStart;
   late String _waterUnit;
@@ -129,7 +130,6 @@ class _SettingsPageState extends State<SettingsPage> {
     _usePhone = clockUsePhoneTime(widget.app.db);
     _twelve = clockTwelveHour(widget.app.db);
     _zone = clockZone(widget.app.db);
-    _sections = enabledSections(widget.app.db).toSet();
   }
 
   /// Web persist(): the clock settings save as soon as they change; manual offsets are clamped (±999 h, ±59 min).
@@ -156,25 +156,6 @@ class _SettingsPageState extends State<SettingsPage> {
     }
     widget.app.save();
     setState(() {});
-  }
-
-  /// Web section toggles: section 1 is mandatory; the list is saved sorted.
-  void _toggleSection(int sid, bool on) {
-    if (sid == 1) {
-      showToast(context, I18n.t('sec_locked'));
-      return;
-    }
-    final next = {..._sections};
-    if (on) {
-      next.add(sid);
-    } else {
-      next.remove(sid);
-    }
-    next.add(1);
-    final list = next.toList()..sort();
-    _prefs(widget.app)['sections'] = list;
-    widget.app.save();
-    setState(() => _sections = next);
   }
 
   /// Appearance settings apply at once (web applyPreferences): save, then the app rebuilds its theme.
@@ -258,12 +239,8 @@ class _SettingsPageState extends State<SettingsPage> {
         .where((g) => g['done'] == true || ((g['progress'] ?? 0) as num) >= 100)
         .length;
 
-    return ListView(
-      padding: const EdgeInsets.all(16),
-      children: [
-        Text(I18n.t('settings'), style: Theme.of(context).textTheme.headlineSmall),
-        const SizedBox(height: 12),
-        Card(
+    final items = <(String, Widget)>[
+        ('appearance', Card(
           child: ListTile(
             leading: const Icon(Icons.translate),
             title: Text(I18n.t('language')),
@@ -276,16 +253,16 @@ class _SettingsPageState extends State<SettingsPage> {
               onSelectionChanged: (s) => app.setLanguage(s.first),
             ),
           ),
-        ),
-        Card(
+        )),
+        ('appearance', Card(
           child: SwitchListTile(
             secondary: const Icon(Icons.dark_mode_outlined),
             title: Text(I18n.t('dark_mode')),
             value: app.db['dark'] == true,
             onChanged: (v) => app.setDark(v),
           ),
-        ),
-        Card(
+        )),
+        ('general', Card(
           child: Padding(
             padding: const EdgeInsets.all(14),
             child: Column(
@@ -297,7 +274,7 @@ class _SettingsPageState extends State<SettingsPage> {
                 DropdownButtonFormField<String>(
                   isExpanded: true,
                   value: _countryCode,
-                  decoration: InputDecoration(labelText: I18n.t('set_country'), border: const OutlineInputBorder()),
+                  decoration: InputDecoration(labelText: I18n.t('set_country'), border: const OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(16)))),
                   items: [
                     DropdownMenuItem(value: '', child: Text(I18n.t('clk_pick_country'))),
                     for (final c in countryCodes)
@@ -309,7 +286,7 @@ class _SettingsPageState extends State<SettingsPage> {
                 TextField(
                   controller: _region,
                   maxLength: 100,
-                  decoration: InputDecoration(labelText: I18n.t('set_region'), border: const OutlineInputBorder()),
+                  decoration: InputDecoration(labelText: I18n.t('set_region'), border: const OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(16)))),
                 ),
                 const SizedBox(height: 8),
                 Text(I18n.t('clk_title'), style: const TextStyle(fontWeight: FontWeight.w800)),
@@ -348,7 +325,7 @@ class _SettingsPageState extends State<SettingsPage> {
                         controller: _hour,
                         enabled: !_usePhone,
                         keyboardType: const TextInputType.numberWithOptions(signed: true),
-                        decoration: InputDecoration(labelText: I18n.t('clk_hour'), border: const OutlineInputBorder()),
+                        decoration: InputDecoration(labelText: I18n.t('clk_hour'), border: const OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(16)))),
                         onChanged: (_) => _persistClock(),
                       ),
                     ),
@@ -358,7 +335,7 @@ class _SettingsPageState extends State<SettingsPage> {
                         controller: _minute,
                         enabled: !_usePhone,
                         keyboardType: const TextInputType.numberWithOptions(signed: true),
-                        decoration: InputDecoration(labelText: I18n.t('clk_minute'), border: const OutlineInputBorder()),
+                        decoration: InputDecoration(labelText: I18n.t('clk_minute'), border: const OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(16)))),
                         onChanged: (_) => _persistClock(),
                       ),
                     ),
@@ -368,7 +345,7 @@ class _SettingsPageState extends State<SettingsPage> {
                 DropdownButtonFormField<String>(
                   isExpanded: true,
                   value: _zone,
-                  decoration: InputDecoration(labelText: I18n.t('clk_zone'), border: const OutlineInputBorder()),
+                  decoration: InputDecoration(labelText: I18n.t('clk_zone'), border: const OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(16)))),
                   items: [
                     DropdownMenuItem(value: '', child: Text(I18n.t('clk_device_zone'))),
                     for (final z in {...zoneList(), if (_zone.isNotEmpty) _zone})
@@ -485,8 +462,8 @@ class _SettingsPageState extends State<SettingsPage> {
               ],
             ),
           ),
-        ),
-        Card(
+        )),
+        ('appearance', Card(
           child: Padding(
             padding: const EdgeInsets.all(14),
             child: Column(
@@ -626,33 +603,8 @@ class _SettingsPageState extends State<SettingsPage> {
               ],
             ),
           ),
-        ),
-        Card(
-          child: Padding(
-            padding: const EdgeInsets.all(14),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(I18n.t('sec_visible'), style: const TextStyle(fontWeight: FontWeight.w800)),
-                Text(I18n.t('sec_visible_sub'), style: const TextStyle(fontSize: 12)),
-                const SizedBox(height: 10),
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
-                  children: [
-                    for (final sid in const [1, 2, 4, 5, 6, 7, 10])
-                      FilterChip(
-                        label: Text(I18n.t(_sectionKey(sid))),
-                        selected: _sections.contains(sid),
-                        onSelected: (v) => _toggleSection(sid, v),
-                      ),
-                  ],
-                ),
-              ],
-            ),
-          ),
-        ),
-        Card(
+        )),
+        ('stats', Card(
           child: Padding(
             padding: const EdgeInsets.all(14),
             child: Column(
@@ -674,8 +626,8 @@ class _SettingsPageState extends State<SettingsPage> {
               ],
             ),
           ),
-        ),
-        Card(
+        )),
+        ('data', Card(
           child: Padding(
             padding: const EdgeInsets.all(14),
             child: Column(
@@ -698,12 +650,75 @@ class _SettingsPageState extends State<SettingsPage> {
               ],
             ),
           ),
-        ),
-        Card(
+        )),
+        ('notifications', Card(
+          child: SwitchListTile(
+            secondary: const Icon(Icons.alarm_rounded),
+            title: Text(I18n.t('set_notify')),
+            subtitle: Text(I18n.t('set_notify_sub')),
+            value: (widget.app.db['preferences'] as Map)['taskAlerts'] != false,
+            onChanged: _setTaskAlerts,
+          ),
+        )),
+        ('about', Card(
           child: ListTile(
             leading: const Icon(Icons.info_outline),
             title: Text(I18n.t('set_about')),
             subtitle: Text(ar ? 'تطبيق xamyday (نسخة Dart)' : 'xamyday app (Dart build)'),
+          ),
+        )),
+    ];
+    if (widget.category == null) return _hub(context);
+    final shown = [for (final e in items) if (e.$1 == widget.category) e.$2];
+    return Scaffold(
+      appBar: AppBar(title: Text(I18n.t(_catKey(widget.category!)))),
+      body: ListView(padding: const EdgeInsets.all(16), children: shown),
+    );
+  }
+
+  String _catKey(String cat) => 'set_cat_$cat';
+
+  Future<void> _setTaskAlerts(bool on) async {
+    (widget.app.db['preferences'] as Map)['taskAlerts'] = on;
+    widget.app.save();
+    if (on) await Reminders.requestPermission();
+    setState(() {});
+  }
+
+  /// Settings hub: one row per category; each row opens its own page.
+  Widget _hub(BuildContext context) {
+    const cats = <(String, IconData)>[
+      ('appearance', Icons.palette_outlined),
+      ('general', Icons.tune_rounded),
+      ('notifications', Icons.notifications_active_outlined),
+      ('stats', Icons.emoji_events_outlined),
+      ('data', Icons.storage_rounded),
+      ('about', Icons.info_outline_rounded),
+    ];
+    return ListView(
+      padding: const EdgeInsets.all(16),
+      children: [
+        Text(I18n.t('settings'), style: Theme.of(context).textTheme.headlineSmall),
+        const SizedBox(height: 12),
+        for (final c in cats)
+          Card(
+            child: ListTile(
+              leading: Icon(c.$2),
+              title: Text(I18n.t(_catKey(c.$1))),
+              trailing: const Icon(Icons.chevron_right_rounded),
+              onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
+                builder: (_) => SettingsPage(app: widget.app, category: c.$1),
+              )),
+            ),
+          ),
+        Card(
+          child: ListTile(
+            leading: const Icon(Icons.person_outline),
+            title: Text(I18n.t('account')),
+            trailing: const Icon(Icons.chevron_right_rounded),
+            onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
+              builder: (_) => AccountPage(app: widget.app),
+            )),
           ),
         ),
       ],
@@ -855,7 +870,7 @@ class _AccountPageState extends State<AccountPage> {
                   TextField(
                     controller: _username,
                     maxLength: 60,
-                    decoration: InputDecoration(labelText: I18n.t('acc_name'), border: const OutlineInputBorder()),
+                    decoration: InputDecoration(labelText: I18n.t('acc_name'), border: const OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(16)))),
                   ),
                   const SizedBox(height: 8),
                   TextField(
@@ -864,14 +879,14 @@ class _AccountPageState extends State<AccountPage> {
                     decoration: InputDecoration(
                       labelText: I18n.t('acc_job'),
                       hintText: I18n.t('acc_job_hint'),
-                      border: const OutlineInputBorder(),
+                      border: const OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(16))),
                     ),
                   ),
                   const SizedBox(height: 8),
                   DropdownButtonFormField<String>(
                     isExpanded: true,
                     value: _education,
-                    decoration: InputDecoration(labelText: I18n.t('acc_edu'), border: const OutlineInputBorder()),
+                    decoration: InputDecoration(labelText: I18n.t('acc_edu'), border: const OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(16)))),
                     items: [
                       DropdownMenuItem(value: '', child: Text(I18n.t('acc_edu_pick'))),
                       for (var i = 0; i < 7; i++)
@@ -891,7 +906,7 @@ class _AccountPageState extends State<AccountPage> {
                     decoration: InputDecoration(
                       labelText: I18n.t('acc_bio'),
                       hintText: I18n.t('acc_bio_hint'),
-                      border: const OutlineInputBorder(),
+                      border: const OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(16))),
                     ),
                   ),
                   const SizedBox(height: 8),
@@ -953,25 +968,6 @@ class _AccountPageState extends State<AccountPage> {
 
 
 /// Web section names (SECTIONS keys). Section 10 is the Calculator.
-String _sectionKey(int sid) {
-  switch (sid) {
-    case 1:
-      return 'sec_life';
-    case 2:
-      return 'sec_health';
-    case 4:
-      return 'sec_reports';
-    case 5:
-      return 'sec_study';
-    case 6:
-      return 'sec_html';
-    case 7:
-      return 'sec_pdf';
-    default:
-      return 'sec_calc';
-  }
-}
-
 /// The app clock preview (web mlPreviewClock): updates every second from getDisplayNow().
 class _ClockPreview extends StatefulWidget {
   const _ClockPreview({required this.app});
@@ -1034,7 +1030,7 @@ class _AccountStat extends StatelessWidget {
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
         color: scheme.primary.withValues(alpha: 0.08),
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(16),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,

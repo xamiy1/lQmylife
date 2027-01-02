@@ -208,14 +208,14 @@ class HomePage extends StatelessWidget {
                 ]),
                 const SizedBox(height: 4),
                 ClipRRect(
-                  borderRadius: BorderRadius.circular(6),
+                  borderRadius: BorderRadius.circular(16),
                   child: LinearProgressIndicator(value: value / 100, minHeight: 8, color: color, backgroundColor: color.withOpacity(0.15)),
                 ),
                 const SizedBox(height: 10),
               ],
               Container(
                 padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(borderRadius: BorderRadius.circular(14), color: _blue.withOpacity(0.08)),
+                decoration: BoxDecoration(borderRadius: BorderRadius.circular(16), color: _blue.withOpacity(0.08)),
                 child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   const Text('✦ '),
                   Expanded(child: Text(insight)),
@@ -320,7 +320,7 @@ class HomePage extends StatelessWidget {
               child: Container(
                 padding: const EdgeInsets.symmetric(vertical: 8),
                 decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(13),
+                  borderRadius: BorderRadius.circular(16),
                   border: Border.all(color: Colors.white.withOpacity(0.14)),
                 ),
                 child: Column(children: [
@@ -361,7 +361,7 @@ class HomePage extends StatelessWidget {
                 width: 28,
                 height: 28,
                 alignment: Alignment.center,
-                decoration: BoxDecoration(borderRadius: BorderRadius.circular(9), color: c.tone.withOpacity(0.12)),
+                decoration: BoxDecoration(borderRadius: BorderRadius.circular(16), color: c.tone.withOpacity(0.12)),
                 child: Text(c.icon, style: TextStyle(color: c.tone, fontSize: 14)),
               ),
               const Spacer(),
@@ -382,7 +382,7 @@ class HomePage extends StatelessWidget {
             Text(c.detail, style: Theme.of(context).textTheme.bodySmall, maxLines: 1, overflow: TextOverflow.ellipsis),
             const Spacer(),
             ClipRRect(
-              borderRadius: BorderRadius.circular(4),
+              borderRadius: BorderRadius.circular(16),
               child: LinearProgressIndicator(value: c.pct / 100, minHeight: 4, color: c.tone, backgroundColor: c.tone.withOpacity(0.15)),
             ),
           ]),

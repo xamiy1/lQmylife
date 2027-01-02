@@ -25,7 +25,8 @@ import 'sections/achievements_page.dart';
 import 'sections/labs_page.dart';
 import 'sections/pdf_page.dart';
 import 'sections/life_page.dart';
-import 'sections/life_list_page.dart' show quickAddTask;
+import 'sections/life_list_page.dart' show quickAddItem;
+import 'core/notify.dart';
 import 'sections/html_page.dart';
 import 'sections/media_page.dart';
 import 'sections/settings_page.dart';
@@ -192,13 +193,13 @@ class _LoginPageState extends State<LoginPage> {
             TextField(
               controller: _email,
               keyboardType: TextInputType.emailAddress,
-              decoration: InputDecoration(labelText: I18n.t('email'), border: const OutlineInputBorder()),
+              decoration: InputDecoration(labelText: I18n.t('email'), border: const OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(16)))),
             ),
             const SizedBox(height: 12),
             TextField(
               controller: _password,
               obscureText: true,
-              decoration: InputDecoration(labelText: I18n.t('password'), border: const OutlineInputBorder()),
+              decoration: InputDecoration(labelText: I18n.t('password'), border: const OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(16)))),
               onSubmitted: (_) => _submit(),
             ),
             const SizedBox(height: 16),
@@ -281,6 +282,9 @@ class _ShellState extends State<Shell> {
   void initState() {
     super.initState();
     _usage.start();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      Reminders.requestPermission().then((_) => Reminders.syncTasks(appState.db));
+    });
   }
 
   @override
@@ -306,15 +310,14 @@ class _ShellState extends State<Shell> {
   /// Main sections (group headers) that are collapsible; collapsed groups hide their pages.
   final Set<int> _collapsedSections = {};
 
-  /// Main section landing pages for the bottom bar (section id, label key, icon).
-  static const List<(String, int, String, IconData)> _mainLanding = [
-    ('life_organizing', 1, 'sec_life', Icons.dashboard_outlined),
-    ('health_dashboard', 2, 'sec_health', Icons.favorite_outline),
-    ('study_dashboard', 5, 'sec_study', Icons.school_outlined),
-    ('reports', 4, 'sec_reports', Icons.bar_chart),
-    ('calc', 10, 'sec_calc', Icons.calculate_outlined),
-    ('html_playground', 6, 'sec_html', Icons.code),
-    ('pdf_reader', 7, 'sec_pdf', Icons.picture_as_pdf_outlined),
+  /// Bottom bar entries (Life organizing and its pages; Home).
+  static const List<SectionNavItem> _navBar = [
+    SectionNavItem('home', 'home', Icons.home_rounded),
+    SectionNavItem('life_organizing', 'sec_life', Icons.dashboard_rounded),
+    SectionNavItem('tasks', 'tasks', Icons.check_circle_outline),
+    SectionNavItem('habits', 'habits', Icons.repeat),
+    SectionNavItem('notes', 'notes', Icons.sticky_note_2_outlined),
+    SectionNavItem('goals', 'goals', Icons.flag_outlined),
   ];
 
   /// Drawer: main sections with a small arrow that shows or hides their pages (sub-sections).
@@ -322,7 +325,7 @@ class _ShellState extends State<Shell> {
   List<Widget> _drawerItems(BuildContext context, void Function(VoidCallback) refresh) {
     final cs = Theme.of(context).colorScheme;
     final rows = <Widget>[];
-    final visible = _order.where((s) => pageVisible(appState.db, s)).toList();
+    final visible = _order.where((s) => _drawerAllowed(s) && pageVisible(appState.db, s)).toList();
     var i = 0;
     while (i < visible.length) {
       final sec = pageSection[visible[i]];
@@ -390,22 +393,15 @@ class _ShellState extends State<Shell> {
   /// Web navigate(): a page whose section is switched off opens Home instead.
   void _open(String s) => setState(() => _section = pageVisible(appState.db, s) ? s : 'home');
 
-  /// The bottom-bar entry that the current page belongs to ('' when none).
-  String _activeLanding() {
-    if (_section == 'home') return 'home';
-    final sec = pageSection[_section];
-    if (sec == null) return '';
-    for (final e in _mainLanding) {
-      if (e.$2 == sec) return e.$1;
-    }
+  /// The bottom-bar entry for the current page ('' when the page has none).
+  String _navActive() {
+    if (_navBar.any((e) => e.page == _section)) return _section;
+    if (pageSection[_section] == 1) return 'life_organizing';
     return '';
   }
 
-  List<SectionNavItem> _navItems() => [
-        const SectionNavItem('home', 'home', Icons.home_outlined),
-        for (final e in _mainLanding)
-          if (pageVisible(appState.db, e.$1)) SectionNavItem(e.$1, e.$3, e.$4),
-      ];
+  /// Drawer pages: Life pages, plus Home, Account and Settings. Other sections and Contacts/Media are hidden.
+  bool _drawerAllowed(String s) => pageSection[s] != null || const {'home', 'account', 'settings'}.contains(s);
 
   Future<void> _confirmExit() async {
     final ok = await confirmDialog(context, I18n.t('exit_app'), I18n.t('exit_confirm'));
@@ -552,7 +548,22 @@ class _ShellState extends State<Shell> {
                 GlassMenuItem(
                   icon: Icons.add_task_rounded,
                   label: I18n.t('quick_add_task'),
-                  onTap: () => quickAddTask(context, appState),
+                  onTap: () => quickAddItem(context, appState, 'tasks'),
+                ),
+                GlassMenuItem(
+                  icon: Icons.repeat_rounded,
+                  label: I18n.t('quick_add_habit'),
+                  onTap: () => quickAddItem(context, appState, 'habits'),
+                ),
+                GlassMenuItem(
+                  icon: Icons.sticky_note_2_outlined,
+                  label: I18n.t('quick_add_note'),
+                  onTap: () => quickAddItem(context, appState, 'notes'),
+                ),
+                GlassMenuItem(
+                  icon: Icons.flag_outlined,
+                  label: I18n.t('quick_add_goal'),
+                  onTap: () => quickAddItem(context, appState, 'goals'),
                 ),
               ]),
             ),
@@ -582,13 +593,31 @@ class _ShellState extends State<Shell> {
           child: Column(children: [
             _toolbar(context),
             const FadeDivider(),
-            Expanded(child: _body()),
+            Expanded(
+              child: AnimatedSwitcher(
+                duration: const Duration(milliseconds: 320),
+                switchInCurve: Curves.easeOutCubic,
+                switchOutCurve: Curves.easeInCubic,
+                transitionBuilder: (child, anim) => FadeTransition(
+                  opacity: anim,
+                  child: SlideTransition(
+                    position: Tween<Offset>(begin: const Offset(0, 0.03), end: Offset.zero).animate(anim),
+                    child: child,
+                  ),
+                ),
+                child: KeyedSubtree(key: ValueKey<String>(_section), child: _body()),
+              ),
+            ),
           ]),
         ),
       ),
       bottomNavigationBar: keyboardOpen
           ? null
-          : SectionNavBar(items: _navItems(), active: _activeLanding(), onTap: _open),
+          : SectionNavBar(
+              items: [for (final e in _navBar) if (pageVisible(appState.db, e.page)) e],
+              active: _navActive(),
+              onTap: _open,
+            ),
     );
   }
 

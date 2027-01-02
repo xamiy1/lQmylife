@@ -288,7 +288,7 @@ class _LifeListPageState extends State<LifeListPage> {
       color: done ? scheme.primary.withValues(alpha: 0.07) : null,
       shape: done
           ? RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(12),
+              borderRadius: BorderRadius.circular(16),
               side: BorderSide(color: scheme.primary.withValues(alpha: 0.3)),
             )
           : null,
@@ -753,7 +753,7 @@ class _LifeItemDialogState extends State<_LifeItemDialog> {
     switch (f.kind) {
       case 'select':
         return InputDecorator(
-          decoration: InputDecoration(labelText: f.label, border: const OutlineInputBorder()),
+          decoration: InputDecoration(labelText: f.label, border: const OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(16)))),
           child: DropdownButtonHideUnderline(
             child: DropdownButton<String>(
               // A stored value outside the options (legacy data) shows as "Not set" instead of failing.
@@ -792,24 +792,24 @@ class _LifeItemDialogState extends State<_LifeItemDialog> {
           controller: _ctl[_slot(g, f)],
           minLines: f.lines,
           maxLines: f.lines,
-          decoration: InputDecoration(labelText: f.label, border: const OutlineInputBorder()),
+          decoration: InputDecoration(labelText: f.label, border: const OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(16)))),
         );
       case 'num':
         return TextField(
           controller: _ctl[_slot(g, f)],
           keyboardType: TextInputType.number,
-          decoration: InputDecoration(labelText: f.label, border: const OutlineInputBorder()),
+          decoration: InputDecoration(labelText: f.label, border: const OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(16)))),
         );
       case 'url':
         return TextField(
           controller: _ctl[_slot(g, f)],
           keyboardType: TextInputType.url,
-          decoration: InputDecoration(labelText: f.label, border: const OutlineInputBorder()),
+          decoration: InputDecoration(labelText: f.label, border: const OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(16)))),
         );
       default:
         return TextField(
           controller: _ctl[_slot(g, f)],
-          decoration: InputDecoration(labelText: f.label, border: const OutlineInputBorder()),
+          decoration: InputDecoration(labelText: f.label, border: const OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(16)))),
         );
     }
   }
@@ -833,12 +833,12 @@ class _LifeItemDialogState extends State<_LifeItemDialog> {
               autofocus: !isEdit,
               minLines: type == 'notes' ? 5 : 1,
               maxLines: type == 'notes' ? 5 : 1,
-              decoration: InputDecoration(labelText: _fieldLabel(), border: const OutlineInputBorder()),
+              decoration: InputDecoration(labelText: _fieldLabel(), border: const OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(16)))),
             ),
             if (type == 'tasks') ...[
               const SizedBox(height: 12),
               InputDecorator(
-                decoration: InputDecoration(labelText: I18n.t('life_priority'), border: const OutlineInputBorder()),
+                decoration: InputDecoration(labelText: I18n.t('life_priority'), border: const OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(16)))),
                 child: DropdownButtonHideUnderline(
                   child: DropdownButton<String?>(
                     value: _priority,
@@ -898,7 +898,7 @@ class _LifeItemDialogState extends State<_LifeItemDialog> {
             if (type == 'goals') ...[
               const SizedBox(height: 12),
               InputDecorator(
-                decoration: InputDecoration(labelText: I18n.t('life_type'), border: const OutlineInputBorder()),
+                decoration: InputDecoration(labelText: I18n.t('life_type'), border: const OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(16)))),
                 child: DropdownButtonHideUnderline(
                   child: DropdownButton<String>(
                     value: _goalType,
@@ -946,30 +946,51 @@ class _LifeItemDialogState extends State<_LifeItemDialog> {
   }
 }
 
-/// Quick add from the app bar menu: the Life list task form, shown as a dialog on the current page.
-Future<void> quickAddTask(BuildContext context, AppState app) async {
+/// Quick add from the app bar menu: the Life list form for one type, shown as a dialog on the current page.
+Future<void> quickAddItem(BuildContext context, AppState app, String type) async {
   final values = await showDialog<Map<String, dynamic>>(
     context: context,
-    builder: (_) => const _LifeItemDialog(type: 'tasks'),
+    builder: (_) => _LifeItemDialog(type: type),
   );
   if (values == null) return;
   final now = DateTime.now().millisecondsSinceEpoch;
   final cust = Map<String, dynamic>.from((values['customization'] as Map?) ?? <String, dynamic>{});
   final x = <String, dynamic>{
     'id': uid(),
-    'title': values['text'],
-    'priority': values['priority'],
-    'dueAt': values['dueAt'],
-    'createdAt': now,
     'created': now,
-    'done': false,
     'customization': cust,
     'description': _str(cust['description']),
     'category': _str(cust['category']),
   };
-  if (_str(cust['duration']).isNotEmpty) x['duration'] = max<num>(1, _numOf(cust['duration']));
-  if (_str(cust['repeat']).isNotEmpty) x['repeat'] = cust['repeat'];
-  if (app.db['tasks'] is! List) app.db['tasks'] = <dynamic>[];
-  (app.db['tasks'] as List).insert(0, x);
+  switch (type) {
+    case 'tasks':
+      x['title'] = values['text'];
+      x['priority'] = values['priority'];
+      x['dueAt'] = values['dueAt'];
+      x['createdAt'] = now;
+      x['done'] = false;
+      if (_str(cust['duration']).isNotEmpty) x['duration'] = max<num>(1, _numOf(cust['duration']));
+      if (_str(cust['repeat']).isNotEmpty) x['repeat'] = cust['repeat'];
+      break;
+    case 'habits':
+      x['name'] = values['text'];
+      x['done'] = false;
+      x['lastDone'] = null;
+      x['streak'] = 0;
+      final f = _str(cust['frequency']);
+      x['frequency'] = f.isNotEmpty ? f : 'daily';
+      if (_str(cust['weeklyTarget']).isNotEmpty) x['weeklyTarget'] = _numOf(cust['weeklyTarget']);
+      break;
+    case 'notes':
+      x['body'] = values['text'];
+      break;
+    default:
+      x['title'] = values['text'];
+      x['type'] = values['goalType'];
+      x['progress'] = 0;
+      if (_str(cust['targetDate']).isNotEmpty) x['targetDate'] = cust['targetDate'];
+  }
+  if (app.db[type] is! List) app.db[type] = <dynamic>[];
+  (app.db[type] as List).insert(0, x);
   app.save();
 }

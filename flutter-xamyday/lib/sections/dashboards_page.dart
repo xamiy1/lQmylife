@@ -175,7 +175,7 @@ class HealthDashboardPage extends StatelessWidget {
                                     child: Container(
                                       decoration: BoxDecoration(
                                         color: Theme.of(context).colorScheme.primary,
-                                        borderRadius: BorderRadius.circular(6),
+                                        borderRadius: BorderRadius.circular(16),
                                       ),
                                     ),
                                   ),

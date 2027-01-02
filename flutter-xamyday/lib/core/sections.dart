@@ -34,11 +34,16 @@ const Map<String, int> pageSection = {
 };
 
 /// Enabled section ids from preferences, always including the mandatory section 1.
+/// The app currently offers only the Life organizing section (the other sections are kept in code, off).
+const bool onlyLifeSection = true;
+
 List<int> enabledSections(Map<String, dynamic> db) {
   final raw = prefsOf(db)['sections'];
-  final ids = raw is List
-      ? raw.map((e) => e is num ? e.toInt() : int.tryParse(e.toString()) ?? -1).where((e) => e > 0).toSet()
-      : defaultSections.toSet();
+  final ids = onlyLifeSection
+      ? <int>{}
+      : raw is List
+          ? raw.map((e) => e is num ? e.toInt() : int.tryParse(e.toString()) ?? -1).where((e) => e > 0).toSet()
+          : defaultSections.toSet();
   ids.add(1);
   return ids.toList()..sort();
 }

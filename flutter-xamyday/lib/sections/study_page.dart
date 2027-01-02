@@ -203,7 +203,7 @@ class _StudyTasksPageState extends State<StudyTasksPage> {
               decoration: InputDecoration(
                 hintText: tr('ابحث باسم المهمة...', 'Search by task name...'),
                 prefixIcon: const Icon(Icons.search),
-                border: const OutlineInputBorder(),
+                border: const OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(16))),
                 isDense: true,
               ),
             ),
@@ -290,7 +290,7 @@ class _StudyTasksPageState extends State<StudyTasksPage> {
 
   Widget _dropdown<T>(String label, T value, List<(T, String)> items, ValueChanged<T> onChanged) {
     return InputDecorator(
-      decoration: InputDecoration(labelText: label, border: const OutlineInputBorder(), isDense: true),
+      decoration: InputDecoration(labelText: label, border: const OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(16))), isDense: true),
       child: DropdownButtonHideUnderline(
         child: DropdownButton<T>(
           isExpanded: true,
@@ -384,7 +384,7 @@ class _TaskFormDialogState extends State<_TaskFormDialog> {
               decoration: InputDecoration(
                 labelText: tr('عنوان المهمة', 'Task title'),
                 hintText: tr('مثال: مراجعة الفصل الأول', 'e.g. Review chapter one'),
-                border: const OutlineInputBorder(),
+                border: const OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(16))),
               ),
             ),
             const SizedBox(height: 8),
@@ -399,7 +399,7 @@ class _TaskFormDialogState extends State<_TaskFormDialog> {
                   decoration: InputDecoration(
                     labelText: tr('المادة الدراسية', 'Subject'),
                     hintText: tr('اسم المادة', 'Subject name'),
-                    border: const OutlineInputBorder(),
+                    border: const OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(16))),
                   ),
                 );
               },
@@ -411,7 +411,7 @@ class _TaskFormDialogState extends State<_TaskFormDialog> {
               onTap: _pickDate,
               decoration: InputDecoration(
                 labelText: tr('تاريخ الاستحقاق', 'Due date'),
-                border: const OutlineInputBorder(),
+                border: const OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(16))),
                 suffixIcon: IconButton(
                   icon: const Icon(Icons.clear),
                   onPressed: () => setState(() => _due.clear()),
@@ -421,7 +421,7 @@ class _TaskFormDialogState extends State<_TaskFormDialog> {
             const SizedBox(height: 8),
             DropdownButtonFormField<String>(
               initialValue: _priority,
-              decoration: InputDecoration(labelText: tr('الأولوية', 'Priority'), border: const OutlineInputBorder()),
+              decoration: InputDecoration(labelText: tr('الأولوية', 'Priority'), border: const OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(16)))),
               items: [
                 DropdownMenuItem(value: 'normal', child: Text(tr('عادية', 'Normal'))),
                 DropdownMenuItem(value: 'high', child: Text(tr('مرتفعة', 'High'))),
@@ -445,13 +445,13 @@ class _TaskFormDialogState extends State<_TaskFormDialog> {
                 decoration: InputDecoration(
                   labelText: tr('المدة المتوقعة (دقيقة)', 'Estimated time (minutes)'),
                   hintText: '30',
-                  border: const OutlineInputBorder(),
+                  border: const OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(16))),
                 ),
               ),
               const SizedBox(height: 8),
               DropdownButtonFormField<String>(
                 initialValue: _difficulty,
-                decoration: InputDecoration(labelText: tr('مستوى الصعوبة', 'Difficulty'), border: const OutlineInputBorder()),
+                decoration: InputDecoration(labelText: tr('مستوى الصعوبة', 'Difficulty'), border: const OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(16)))),
                 items: [
                   DropdownMenuItem(value: 'normal', child: Text(tr('متوسط', 'Medium'))),
                   DropdownMenuItem(value: 'easy', child: Text(tr('سهل', 'Easy'))),
@@ -462,7 +462,7 @@ class _TaskFormDialogState extends State<_TaskFormDialog> {
               const SizedBox(height: 8),
               DropdownButtonFormField<String>(
                 initialValue: _type,
-                decoration: InputDecoration(labelText: tr('نوع المهمة', 'Task type'), border: const OutlineInputBorder()),
+                decoration: InputDecoration(labelText: tr('نوع المهمة', 'Task type'), border: const OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(16)))),
                 items: [
                   DropdownMenuItem(value: 'study', child: Text(tr('مذاكرة', 'Study'))),
                   DropdownMenuItem(value: 'review', child: Text(tr('مراجعة', 'Revision'))),
@@ -481,7 +481,7 @@ class _TaskFormDialogState extends State<_TaskFormDialog> {
                 decoration: InputDecoration(
                   labelText: tr('ملاحظات وتفاصيل', 'Notes and details'),
                   hintText: tr('أضف تفاصيل المهمة...', 'Add task details...'),
-                  border: const OutlineInputBorder(),
+                  border: const OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(16))),
                 ),
               ),
               CheckboxListTile(
@@ -540,15 +540,15 @@ class _TaskEditDialogState extends State<_TaskEditDialog> {
       title: Text(tr('تعديل المهمة', 'Edit task')),
       content: SingleChildScrollView(
         child: Column(mainAxisSize: MainAxisSize.min, children: [
-          TextField(controller: _text, decoration: InputDecoration(labelText: tr('اسم المهمة', 'Task title'), border: const OutlineInputBorder())),
+          TextField(controller: _text, decoration: InputDecoration(labelText: tr('اسم المهمة', 'Task title'), border: const OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(16))))),
           const SizedBox(height: 8),
-          TextField(controller: _subject, decoration: InputDecoration(labelText: tr('المادة الدراسية', 'Subject'), border: const OutlineInputBorder())),
+          TextField(controller: _subject, decoration: InputDecoration(labelText: tr('المادة الدراسية', 'Subject'), border: const OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(16))))),
           const SizedBox(height: 8),
           TextField(
             controller: _due,
             decoration: InputDecoration(
               labelText: tr('تاريخ الاستحقاق (YYYY-MM-DD) أو اتركه فارغاً', 'Due date (YYYY-MM-DD), or leave blank'),
-              border: const OutlineInputBorder(),
+              border: const OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(16))),
             ),
           ),
         ]),
@@ -640,16 +640,16 @@ class _StudyGradesPageState extends State<StudyGradesPage> {
             child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
               Text(tr('سجل الدرجات', 'Grade records'), style: const TextStyle(fontWeight: FontWeight.w800)),
               const SizedBox(height: 10),
-              TextField(controller: _subject, decoration: InputDecoration(labelText: tr('المادة الدراسية', 'Subject'), hintText: tr('مثال: الرياضيات', 'e.g. Mathematics'), border: const OutlineInputBorder())),
+              TextField(controller: _subject, decoration: InputDecoration(labelText: tr('المادة الدراسية', 'Subject'), hintText: tr('مثال: الرياضيات', 'e.g. Mathematics'), border: const OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(16))))),
               const SizedBox(height: 8),
-              TextField(controller: _exam, decoration: InputDecoration(labelText: tr('اسم الاختبار', 'Exam name'), hintText: tr('مثال: الاختبار الأول', 'e.g. First exam'), border: const OutlineInputBorder())),
+              TextField(controller: _exam, decoration: InputDecoration(labelText: tr('اسم الاختبار', 'Exam name'), hintText: tr('مثال: الاختبار الأول', 'e.g. First exam'), border: const OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(16))))),
               const SizedBox(height: 8),
               Row(children: [
                 Expanded(
                   child: TextField(
                     controller: _score,
                     keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                    decoration: InputDecoration(labelText: tr('الدرجة التي حصلت عليها', 'Score achieved'), hintText: tr('أدخل الدرجة', 'Enter score'), border: const OutlineInputBorder()),
+                    decoration: InputDecoration(labelText: tr('الدرجة التي حصلت عليها', 'Score achieved'), hintText: tr('أدخل الدرجة', 'Enter score'), border: const OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(16)))),
                   ),
                 ),
                 const SizedBox(width: 8),
@@ -657,7 +657,7 @@ class _StudyGradesPageState extends State<StudyGradesPage> {
                   child: TextField(
                     controller: _total,
                     keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                    decoration: InputDecoration(labelText: tr('الدرجة الكلية', 'Maximum score'), hintText: tr('أدخل الدرجة الكلية', 'Enter maximum score'), border: const OutlineInputBorder()),
+                    decoration: InputDecoration(labelText: tr('الدرجة الكلية', 'Maximum score'), hintText: tr('أدخل الدرجة الكلية', 'Enter maximum score'), border: const OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(16)))),
                   ),
                 ),
               ]),
@@ -1046,7 +1046,7 @@ class _StudyTimerPageState extends State<StudyTimerPage> {
                     children: [
                       DropdownButtonFormField<String>(
                         initialValue: shape,
-                        decoration: InputDecoration(labelText: tr('شكل المؤقت', 'Timer shape'), border: const OutlineInputBorder()),
+                        decoration: InputDecoration(labelText: tr('شكل المؤقت', 'Timer shape'), border: const OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(16)))),
                         items: [
                           DropdownMenuItem(value: 'round', child: Text(tr('1. دائري ناعم', '1. Soft round'))),
                           DropdownMenuItem(value: 'square', child: Text(tr('2. مربع', '2. Square'))),
@@ -1201,9 +1201,9 @@ class _GradeCalculatorCardState extends State<GradeCalculatorCard> {
           ),
           const SizedBox(height: 8),
           Row(children: [
-            Expanded(child: TextField(controller: _a, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: InputDecoration(labelText: _hintA, border: const OutlineInputBorder()))),
+            Expanded(child: TextField(controller: _a, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: InputDecoration(labelText: _hintA, border: const OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(16)))))),
             const SizedBox(width: 8),
-            Expanded(child: TextField(controller: _b, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: InputDecoration(labelText: _hintB, border: const OutlineInputBorder()))),
+            Expanded(child: TextField(controller: _b, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: InputDecoration(labelText: _hintB, border: const OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(16)))))),
           ]),
           const SizedBox(height: 8),
           Text(_hint, textAlign: TextAlign.center, style: const TextStyle(fontSize: 12)),

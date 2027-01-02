@@ -60,7 +60,7 @@ class _ExerciseLandingPageState extends State<ExerciseLandingPage> {
               decoration: InputDecoration(
                 hintText: tr('بحث في الخطط', 'Search plans'),
                 isDense: true,
-                border: const OutlineInputBorder(),
+                border: const OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(16))),
               ),
             ),
           ),

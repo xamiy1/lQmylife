@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'cloud.dart';
 import 'db.dart';
 import 'i18n.dart';
+import 'notify.dart';
 import 'store.dart';
 import 'util.dart';
 
@@ -54,6 +55,7 @@ class AppState extends ChangeNotifier {
   void save() {
     _syncDateFormat();
     Store.writeDb(db);
+    Reminders.scheduleSoon(db);
     if (session != null) {
       _pushTimer?.cancel();
       _pushTimer = Timer(const Duration(milliseconds: 1200), pushToCloud);

@@ -356,7 +356,7 @@ class _WaterPageState extends State<WaterPage> {
                       child: TextField(
                         controller: _amount,
                         keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                        decoration: InputDecoration(hintText: _entryUnit == 'l' ? '0.25' : '250', border: const OutlineInputBorder()),
+                        decoration: InputDecoration(hintText: _entryUnit == 'l' ? '0.25' : '250', border: const OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(16)))),
                       ),
                     ),
                     const SizedBox(width: 8),
@@ -552,7 +552,7 @@ class _SleepPageState extends State<SleepPage> {
                       child: TextField(
                         controller: _hours,
                         keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                        decoration: InputDecoration(hintText: todayH > 0 ? '$todayH' : tr('عدد الساعات', 'Hours slept'), border: const OutlineInputBorder()),
+                        decoration: InputDecoration(hintText: todayH > 0 ? '$todayH' : tr('عدد الساعات', 'Hours slept'), border: const OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(16)))),
                       ),
                     ),
                     const SizedBox(width: 8),
@@ -597,7 +597,7 @@ class _SleepPageState extends State<SleepPage> {
                                   height: (x.hours / maxH * 90).clamp(4, 90).toDouble(),
                                   decoration: BoxDecoration(
                                     color: Theme.of(context).colorScheme.primary,
-                                    borderRadius: BorderRadius.circular(4),
+                                    borderRadius: BorderRadius.circular(16),
                                   ),
                                 ),
                                 const SizedBox(height: 4),
@@ -628,7 +628,7 @@ class _SleepPageState extends State<SleepPage> {
                       child: TextField(
                         controller: _target,
                         keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                        decoration: InputDecoration(hintText: '$targetNow', border: const OutlineInputBorder()),
+                        decoration: InputDecoration(hintText: '$targetNow', border: const OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(16)))),
                       ),
                     ),
                     const SizedBox(width: 8),

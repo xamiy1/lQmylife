@@ -163,7 +163,7 @@ class _ReportsPageState extends State<ReportsPage> {
                     child: Column(mainAxisAlignment: MainAxisAlignment.end, children: [
                       Container(
                         height: ((d.tasksDone + d.habitsDone) / chartMax * 110).clamp(0, 110).toDouble(),
-                        decoration: BoxDecoration(color: theme.colorScheme.primary, borderRadius: BorderRadius.circular(3)),
+                        decoration: BoxDecoration(color: theme.colorScheme.primary, borderRadius: BorderRadius.circular(16)),
                       ),
                       const SizedBox(height: 4),
                       Text(d.shortDate, style: const TextStyle(fontSize: 10)),
