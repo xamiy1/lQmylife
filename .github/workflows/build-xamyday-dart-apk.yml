@@ -178,18 +178,26 @@ jobs:
           tail -c 60000 /tmp/build.txt > /tmp/build-tail.txt
           gh issue create --repo "${{ github.repository }}" --title "xamyday Dart APK build output (${GITHUB_SHA:0:7})" --body-file /tmp/build-tail.txt || true
 
-      - name: Sign the APK with v1 and v2 schemes
+      - name: Sign the APK with v2 and v3 only (clean META-INF, 16 KB aligned)
         working-directory: flutter_build
         run: |
+          set -e
           APK=build/app/outputs/flutter-apk/app-release.apk
+          BT=$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 | sort | tail -n 1)
+          # Flutter's Gradle signing leaves stale v1 files (META-INF/*.SF, *.RSA, MANIFEST.MF) that
+          # do not match the APK. Remove them so only the v2/v3 signature remains.
+          zip -q -d "$APK" 'META-INF/*' || true
+          "$BT/zipalign" -P 16 -f 4 "$APK" aligned.apk
+          mv aligned.apk "$APK"
           KS="$HOME/.android/debug.keystore"
           ALIAS=$(keytool -list -keystore "$KS" -storepass android | sed -n 's/^\([^,]*\), .*PrivateKeyEntry.*/\1/p' | head -n 1)
           echo "signing alias: $ALIAS"
           test -n "$ALIAS"
-          BT=$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 | sort | tail -n 1)
           "$BT/apksigner" sign --ks "$KS" --ks-pass pass:android --ks-key-alias "$ALIAS" --key-pass pass:android \
-            --min-sdk-version 24 --v1-signing-enabled true --v2-signing-enabled true "$APK"
-          unzip -l "$APK" | grep META-INF || echo "no META-INF entries (no v1 signature)"
+            --min-sdk-version 24 --v1-signing-enabled false --v2-signing-enabled true --v3-signing-enabled true "$APK"
+          echo "META-INF after signing:"
+          unzip -l "$APK" | grep META-INF || echo "none"
+          "$BT/zipalign" -c -P 16 -v 4 "$APK" | tail -n 3
 
       - name: Verify the APK is a valid signed package
         working-directory: flutter_build
@@ -201,6 +209,7 @@ jobs:
           "$APKSIGNER" verify --verbose --print-certs --min-sdk-version 24 "$APK" | tee /tmp/verify.txt
           grep -q "v2 scheme (APK Signature Scheme v2): true" /tmp/verify.txt
           grep -q "v3 scheme (APK Signature Scheme v3): true" /tmp/verify.txt
+          if unzip -l "$APK" | grep -q "META-INF/.*[.]\(SF\|RSA\|MF\)$"; then echo "stale v1 files present"; exit 1; fi
           ls -l "$APK"
 
       - name: Publish APK diagnostics as an issue
