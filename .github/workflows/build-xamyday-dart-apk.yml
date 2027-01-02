@@ -81,21 +81,15 @@ jobs:
       - name: Pin minimum Android version to 5.0 (API 21)
         run: |
           # Flutter's default minSdk (24) excludes Android 5 and 6 phones, which then report
-          # "package appears invalid". Replace whatever minSdk value the generated file has.
-          FOUND=0
-          for f in flutter_build/android/app/build.gradle.kts flutter_build/android/app/build.gradle; do
-            [ -f "$f" ] || continue
-            FOUND=1
-            if [ "${f##*.}" = "kts" ]; then
-              sed -i -E 's/minSdk[[:space:]]*=[[:space:]]*[^[:space:]].*$/minSdk = 21/' "$f"
-            else
-              sed -i -E 's/minSdk[[:space:]]+[^[:space:]].*$/minSdk 21/' "$f"
-            fi
-            echo "== $f"
-            grep -n "minSdk" "$f" || true
-          done
-          test "$FOUND" = 1
-          grep -q "minSdk" flutter_build/android/app/build.gradle* && grep -h "minSdk" flutter_build/android/app/build.gradle* | grep -q "21"
+          # "package appears invalid". A block appended at the end of the Gradle file runs after
+          # the generated android block, so its minSdk wins.
+          if [ -f flutter_build/android/app/build.gradle.kts ]; then
+            printf '\nandroid { defaultConfig { minSdk = 21 } }\n' >> flutter_build/android/app/build.gradle.kts
+            tail -n 3 flutter_build/android/app/build.gradle.kts
+          else
+            printf '\nandroid { defaultConfig { minSdk 21 } }\n' >> flutter_build/android/app/build.gradle
+            tail -n 3 flutter_build/android/app/build.gradle
+          fi
 
       - name: Skip release lint (lint crashes inside the webview_flutter_android plugin)
         run: |
