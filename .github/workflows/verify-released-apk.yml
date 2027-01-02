@@ -44,3 +44,17 @@ jobs:
           grep -q "Verified using v1 scheme (JAR signing): true" /tmp/v21.txt
           grep -q "Verified using v2 scheme (APK Signature Scheme v2): true" /tmp/v21.txt
           echo "RESULT: v1 and v2 signatures verified for minSdk 21"
+
+      - name: Publish verification report as an issue
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          {
+            echo "commit: ${GITHUB_SHA}"
+            echo "job status: ${{ job.status }}"
+            cat /tmp/report.txt 2>/dev/null || echo "no report"
+            echo "--- min-sdk 21 verify"
+            cat /tmp/v21.txt 2>/dev/null || echo "no v21 report"
+          } > /tmp/verify-issue.txt
+          gh issue create --repo "${{ github.repository }}" --title "Released APK verification (${GITHUB_SHA:0:7})" --body-file /tmp/verify-issue.txt || true
