@@ -64,3 +64,4 @@ jobs:
             cat /tmp/v21.txt 2>/dev/null || echo "no v21 report"
           } > /tmp/verify-issue.txt
           gh issue create --repo "${{ github.repository }}" --title "Released APK verification (${GITHUB_SHA:0:7})" --body-file /tmp/verify-issue.txt || true
+# re-run after release update
