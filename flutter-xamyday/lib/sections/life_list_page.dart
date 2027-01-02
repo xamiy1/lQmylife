@@ -310,12 +310,10 @@ class _LifeListPageState extends State<LifeListPage> {
     return Card(
       margin: compact ? const EdgeInsets.symmetric(vertical: 3, horizontal: 4) : null,
       color: done ? scheme.primary.withValues(alpha: 0.07) : null,
-      shape: done
-          ? RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(16),
-              side: BorderSide(color: scheme.primary.withValues(alpha: 0.3)),
-            )
-          : null,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(20),
+        side: BorderSide(color: scheme.primary.withValues(alpha: done ? 0.3 : 0.12)),
+      ),
       child: Padding(
         padding: compact ? const EdgeInsets.symmetric(horizontal: 14, vertical: 9) : const EdgeInsets.all(4),
         child: Row(
@@ -338,6 +336,18 @@ class _LifeListPageState extends State<LifeListPage> {
                         '${recorded ? ' · ${I18n.t('life_achievement_recorded')}' : ''}',
                         style: TextStyle(color: scheme.primary, fontWeight: FontWeight.w700),
                       ),
+                    if (type == 'goals') ...[
+                      const SizedBox(height: 6),
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(20),
+                        child: TweenAnimationBuilder<double>(
+                          tween: Tween(begin: 0, end: (_numOf(x['progress']) / 100).clamp(0, 1).toDouble()),
+                          duration: Motion.slow,
+                          curve: Motion.curve,
+                          builder: (_, v, __) => LinearProgressIndicator(value: v, minHeight: 6),
+                        ),
+                      ),
+                    ],
                   ],
                 ),
               ),
@@ -791,7 +801,7 @@ class _LifeItemDialogState extends State<_LifeItemDialog> {
     switch (f.kind) {
       case 'select':
         return InputDecorator(
-          decoration: InputDecoration(labelText: f.label, border: const OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(16)))),
+          decoration: InputDecoration(labelText: f.label, border: const OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(18)))),
           child: DropdownButtonHideUnderline(
             child: DropdownButton<String>(
               // A stored value outside the options (legacy data) shows as "Not set" instead of failing.
@@ -830,24 +840,24 @@ class _LifeItemDialogState extends State<_LifeItemDialog> {
           controller: _ctl[_slot(g, f)],
           minLines: f.lines,
           maxLines: f.lines,
-          decoration: InputDecoration(labelText: f.label, border: const OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(16)))),
+          decoration: InputDecoration(labelText: f.label, border: const OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(18)))),
         );
       case 'num':
         return TextField(
           controller: _ctl[_slot(g, f)],
           keyboardType: TextInputType.number,
-          decoration: InputDecoration(labelText: f.label, border: const OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(16)))),
+          decoration: InputDecoration(labelText: f.label, border: const OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(18)))),
         );
       case 'url':
         return TextField(
           controller: _ctl[_slot(g, f)],
           keyboardType: TextInputType.url,
-          decoration: InputDecoration(labelText: f.label, border: const OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(16)))),
+          decoration: InputDecoration(labelText: f.label, border: const OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(18)))),
         );
       default:
         return TextField(
           controller: _ctl[_slot(g, f)],
-          decoration: InputDecoration(labelText: f.label, border: const OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(16)))),
+          decoration: InputDecoration(labelText: f.label, border: const OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(18)))),
         );
     }
   }
@@ -880,12 +890,12 @@ class _LifeItemDialogState extends State<_LifeItemDialog> {
               autofocus: !isEdit,
               minLines: type == 'notes' ? 5 : 1,
               maxLines: type == 'notes' ? 5 : 1,
-              decoration: InputDecoration(labelText: _fieldLabel(), border: const OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(16)))),
+              decoration: InputDecoration(labelText: _fieldLabel(), border: const OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(18)))),
             ),
             if (type == 'tasks') ...[
               const SizedBox(height: 12),
               InputDecorator(
-                decoration: InputDecoration(labelText: I18n.t('life_priority'), border: const OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(16)))),
+                decoration: InputDecoration(labelText: I18n.t('life_priority'), border: const OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(18)))),
                 child: DropdownButtonHideUnderline(
                   child: DropdownButton<String?>(
                     value: _priority,
@@ -945,7 +955,7 @@ class _LifeItemDialogState extends State<_LifeItemDialog> {
             if (type == 'goals') ...[
               const SizedBox(height: 12),
               InputDecorator(
-                decoration: InputDecoration(labelText: I18n.t('life_type'), border: const OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(16)))),
+                decoration: InputDecoration(labelText: I18n.t('life_type'), border: const OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(18)))),
                 child: DropdownButtonHideUnderline(
                   child: DropdownButton<String>(
                     value: _goalType,
