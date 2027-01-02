@@ -45,6 +45,7 @@ jobs:
           sed -i "s/^version: .*/version: ${{ inputs.version || '1.0.0+1' }}/" flutter_build/pubspec.yaml
           cp flutter-xamyday/analysis_options.yaml flutter_build/analysis_options.yaml
           rm -rf flutter_build/test
+          cp -r flutter-xamyday/test flutter_build/test
 
       - name: Install native channel and INTERNET permission
         run: |
@@ -112,6 +113,12 @@ jobs:
         run: |
           mkdir -p "$HOME/.android"
           cp flutter-template/signing/debug.keystore "$HOME/.android/debug.keystore"
+
+      - name: Render tests (home, life organizing and list must lay out and fade in)
+        working-directory: flutter_build
+        run: |
+          flutter test test/render_test.dart > /tmp/test.txt 2>&1 || { cat /tmp/test.txt; exit 1; }
+          tail -5 /tmp/test.txt
 
       - name: Analyze Dart code
         id: analyze
