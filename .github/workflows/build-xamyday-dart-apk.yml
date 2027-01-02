@@ -7,6 +7,10 @@ on:
         description: "Version (example 1.0.0+1)"
         required: false
         default: "1.0.0+1"
+      abis:
+        description: "arm64-v8a (main download) or all (diagnostic build with three ABIs, published as a separate file)"
+        required: false
+        default: "arm64-v8a"
   push:
     paths:
       - "flutter-xamyday/**"
@@ -156,7 +160,11 @@ jobs:
         working-directory: flutter_build
         run: |
           set +e
-          flutter build apk --release --target-platform android-arm64 > /tmp/build.txt 2>&1
+          if [ "${{ inputs.abis || 'arm64-v8a' }}" = "all" ]; then
+            flutter build apk --release > /tmp/build.txt 2>&1
+          else
+            flutter build apk --release --target-platform android-arm64 > /tmp/build.txt 2>&1
+          fi
           code=$?
           cat /tmp/build.txt
           echo "code=$code" >> "$GITHUB_OUTPUT"
@@ -248,5 +256,10 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release view xamyday-dart >/dev/null 2>&1 || gh release create xamyday-dart --title "xamyday (Dart)" --notes "Direct download of the Dart build of xamyday."
-          cp flutter_build/build/app/outputs/flutter-apk/app-release.apk xamyday-dart.apk
-          gh release upload xamyday-dart xamyday-dart.apk --clobber
+          if [ "${{ inputs.abis || 'arm64-v8a' }}" = "all" ]; then
+            cp flutter_build/build/app/outputs/flutter-apk/app-release.apk xamyday-dart-all-abis.apk
+            gh release upload xamyday-dart xamyday-dart-all-abis.apk --clobber
+          else
+            cp flutter_build/build/app/outputs/flutter-apk/app-release.apk xamyday-dart.apk
+            gh release upload xamyday-dart xamyday-dart.apk --clobber
+          fi
