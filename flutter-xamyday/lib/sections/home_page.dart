@@ -300,10 +300,11 @@ class HomePage extends StatelessWidget {
   }
 
   Widget _cardTile(BuildContext context, _HomeCard c) {
-    return Card(
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: () => onOpen(c.route),
+    return PressScale(
+      borderRadius: BorderRadius.circular(22),
+      onTap: () => onOpen(c.route),
+      child: Card(
+        clipBehavior: Clip.antiAlias,
         child: Padding(
           padding: const EdgeInsets.all(12),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
