@@ -135,6 +135,16 @@ jobs:
           tail -c 60000 /tmp/build.txt > /tmp/build-tail.txt
           gh issue create --repo "${{ github.repository }}" --title "xamyday Dart APK build output (${GITHUB_SHA:0:7})" --body-file /tmp/build-tail.txt || true
 
+      - name: Verify the APK is a valid signed package
+        working-directory: flutter_build
+        run: |
+          APK=build/app/outputs/flutter-apk/app-release.apk
+          unzip -tq "$APK"
+          APKSIGNER=$(find "$ANDROID_HOME/build-tools" -name apksigner | sort | tail -n 1)
+          echo "apksigner: $APKSIGNER"
+          "$APKSIGNER" verify --verbose --print-certs "$APK"
+          ls -l "$APK"
+
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
