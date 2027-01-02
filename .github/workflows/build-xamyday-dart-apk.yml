@@ -155,7 +155,8 @@ jobs:
           test -n "$ALIAS"
           BT=$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 | sort | tail -n 1)
           "$BT/apksigner" sign --ks "$KS" --ks-pass pass:android --ks-key-alias "$ALIAS" --key-pass pass:android \
-            --v1-signing-enabled true --v2-signing-enabled true "$APK"
+            --min-sdk-version 21 --v1-signing-enabled true --v2-signing-enabled true "$APK"
+          unzip -l "$APK" | grep META-INF || echo "no META-INF entries (no v1 signature)"
 
       - name: Verify the APK is a valid signed package
         working-directory: flutter_build
@@ -164,7 +165,7 @@ jobs:
           unzip -tq "$APK"
           APKSIGNER=$(find "$ANDROID_HOME/build-tools" -name apksigner | sort | tail -n 1)
           echo "apksigner: $APKSIGNER"
-          "$APKSIGNER" verify --verbose --print-certs "$APK" | tee /tmp/verify.txt
+          "$APKSIGNER" verify --verbose --print-certs --min-sdk-version 21 "$APK" | tee /tmp/verify.txt
           grep -q "v1 scheme (JAR signing): true" /tmp/verify.txt
           grep -q "v2 scheme (APK Signature Scheme v2): true" /tmp/verify.txt
           ls -l "$APK"
