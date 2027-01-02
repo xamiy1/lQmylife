@@ -140,7 +140,7 @@ jobs:
         working-directory: flutter_build
         run: |
           set +e
-          flutter build apk --release > /tmp/build.txt 2>&1
+          flutter build apk --release --target-platform android-arm64 > /tmp/build.txt 2>&1
           code=$?
           cat /tmp/build.txt
           echo "code=$code" >> "$GITHUB_OUTPUT"
