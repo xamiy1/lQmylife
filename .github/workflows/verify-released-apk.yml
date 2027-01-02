@@ -70,7 +70,7 @@ jobs:
           echo "## Certificate validity (keytool)"
             keytool -printcert -jarfile "$APK" 2>&1 | grep -E "Owner|Valid|Issuer|Signature algorithm" | head -8 || true
             echo "## Manifest (top)"
-            "$BT/aapt2" dump xmltree --file AndroidManifest.xml "$APK" | head -30
+            "$BT/aapt2" dump xmltree --file AndroidManifest.xml "$APK" | grep -vE "^ +A: http://schemas.android.com/apk/res/android:(name|label|icon|roundIcon|theme|supportsRtl|windowSoftInputMode|configChanges|hardwareAccelerated|launchMode|taskAffinity|exported|screenOrientation)" | head -150
             echo "## Zip integrity"
             unzip -tq "$APK" || echo "ZIP_FAILED"
             echo "## META-INF entries"
