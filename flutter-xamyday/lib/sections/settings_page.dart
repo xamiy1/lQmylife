@@ -17,7 +17,6 @@ import '../core/notify.dart';
 import '../core/rewards.dart';
 import '../core/util.dart';
 import '../core/ui_kit.dart';
-import '../core/appearance.dart';
 import 'common.dart';
 
 int _asInt(Object? v) => v is num ? v.toInt() : 0;
