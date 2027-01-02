@@ -945,3 +945,31 @@ class _LifeItemDialogState extends State<_LifeItemDialog> {
     );
   }
 }
+
+/// Quick add from the app bar menu: the Life list task form, shown as a dialog on the current page.
+Future<void> quickAddTask(BuildContext context, AppState app) async {
+  final values = await showDialog<Map<String, dynamic>>(
+    context: context,
+    builder: (_) => const _LifeItemDialog(type: 'tasks'),
+  );
+  if (values == null) return;
+  final now = DateTime.now().millisecondsSinceEpoch;
+  final cust = Map<String, dynamic>.from((values['customization'] as Map?) ?? <String, dynamic>{});
+  final x = <String, dynamic>{
+    'id': uid(),
+    'title': values['text'],
+    'priority': values['priority'],
+    'dueAt': values['dueAt'],
+    'createdAt': now,
+    'created': now,
+    'done': false,
+    'customization': cust,
+    'description': _str(cust['description']),
+    'category': _str(cust['category']),
+  };
+  if (_str(cust['duration']).isNotEmpty) x['duration'] = max<num>(1, _numOf(cust['duration']));
+  if (_str(cust['repeat']).isNotEmpty) x['repeat'] = cust['repeat'];
+  if (app.db['tasks'] is! List) app.db['tasks'] = <dynamic>[];
+  (app.db['tasks'] as List).insert(0, x);
+  app.save();
+}
